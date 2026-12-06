@@ -14,6 +14,13 @@ Les versions antérieures à v1.11.0 sont décrites dans les
   publication.
 
 ### Corrigé
+- Parcours des pages : les traductions du plugin sont compilées avant l'installation
+  (`checks/compile-locales.sh`, déjà utilisé par les tests d'intégration), comme dans l'archive
+  publiée. Sans aucun `.mo`, GLPI n'enregistre pas de catalogue pour le domaine du plugin : chaque
+  libellé traduit relance le chargement des messages et réécrit une entrée vide dans le cache des
+  traductions, un fichier par appel. Cas réel (GRC #1149) : les pages de calcul mettaient 5 à 9 s
+  en CI, 0,1 à 0,2 s une fois les `.mo` compilés, à données et image GLPI identiques ; les
+  dépassements du seuil de 3 s faisaient échouer au hasard les PR et les publications.
 - Traductions sans contenu actif : les fragments `locales/unreleased/*.po` sont contrôlés comme les
   catalogues. Une traduction fautive passait la CI de sa PR et ne bloquait qu'à la publication, une
   fois intégrée au catalogue (cas réel : « ATT&CK; » lu comme l'entité `&CK;`, GRC 2.88.0).

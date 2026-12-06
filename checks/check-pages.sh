@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Parcours de toutes les pages du plugin dans le GLPI démarré par start-glpi.sh (issue #23) :
-# installation, jeu de données facultatif, données lues dans GLPI (crawl-data.php), parcours dans
-# Chromium par chaque compte (crawl-pages.py, image Playwright), puis journaux PHP et SQL de GLPI.
+# traductions compilées (compile-locales.sh), installation, jeu de données facultatif, données lues
+# dans GLPI (crawl-data.php), parcours dans Chromium par chaque compte (crawl-pages.py, image
+# Playwright), puis journaux PHP et SQL de GLPI.
 #
 # Usage : check-pages.sh <dossier du plugin> <clé> [fichier d'exceptions] [commande de jeu de données]
 #                        [mode error|warning] [seuil en ms] [comptes « identifiant:mot-de-passe » séparés par des espaces]
@@ -32,6 +33,9 @@ AXE_SHA256=880970c081707360e64f34cea25ff91892f5bc95675b0776925b9709dd8a68bb
 hostpath() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
 HERE=$(hostpath "$(dirname "$0")")
 
+# Traductions compilées comme dans l'archive publiée : sans .mo, chaque libellé traduit réécrit le
+# cache des traductions de GLPI et les pages qui en affichent beaucoup dépassent le seuil (GRC #1149).
+bash "$(dirname "$0")/compile-locales.sh" "$DIR" || exit 1
 docker exec -u root "$C" rm -rf "$P"
 docker cp "$DIR/." "$C:$P"
 docker exec -u root "$C" chown -R www-data:www-data "$P" /var/glpi/files
