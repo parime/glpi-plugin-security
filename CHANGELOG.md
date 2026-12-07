@@ -21,6 +21,12 @@ Les versions antérieures à v1.11.0 sont décrites dans les
   traductions, un fichier par appel. Cas réel (GRC #1149) : les pages de calcul mettaient 5 à 9 s
   en CI, 0,1 à 0,2 s une fois les `.mo` compilés, à données et image GLPI identiques ; les
   dépassements du seuil de 3 s faisaient échouer au hasard les PR et les publications.
+- Parcours des pages : la souris est sortie de la page après chaque clic (connexion, onglets des
+  fiches du cœur). Playwright laissait le pointeur au point du dernier clic pour toutes les pages
+  suivantes, et l'élément qui tombait dessous était contrôlé par axe-core dans son état survolé.
+  Cas réel (GRC #1149) : un lien d'aide de `servermanagement.php` passait de 7,2:1 à 2,4:1 (couleur
+  de survol de la palette « auror »), échec `axe:color-contrast` intermittent d'un run à l'autre du
+  même code. Le contraste est contrôlé au repos.
 - Traductions sans contenu actif : les fragments `locales/unreleased/*.po` sont contrôlés comme les
   catalogues. Une traduction fautive passait la CI de sa PR et ne bloquait qu'à la publication, une
   fois intégrée au catalogue (cas réel : « ATT&CK; » lu comme l'entité `&CK;`, GRC 2.88.0).
