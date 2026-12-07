@@ -231,7 +231,8 @@ En plus des tests de la CI du plugin (en anglais), le job « Tests d'intégratio
 sa suite d'intégration dans un GLPI dont la langue est `fr_FR` pour l'instance (configuration
 `language`, suivie par toute session sans langue propre) **et** pour chaque utilisateur existant
 (glpi, tech, normal, post-only), comme sur l'instance de développement. Étapes : `.mo` compilés
-s'ils ne sont pas versionnés (`tools/build_locales.py` s'il existe, sinon `msgfmt`), dépendances
+s'ils ne sont pas versionnés (`checks/compile-locales.sh` : `tools/build_locales.py` s'il existe,
+sinon `msgfmt`), dépendances
 de production, installation et activation du plugin, langue, dépendances de développement, puis la
 suite, lancée dans le dossier du plugin par www-data avec `GLPI_ROOT_DIR=/var/www/glpi` et
 `GLPI_TEST_LANGUAGE=fr_FR`. La suite est détectée :
@@ -325,8 +326,9 @@ la version publiée étant obtenue par `bash checks/fetch-previous-release.sh <o
 ### Parcours de toutes les pages (`checks/check-pages.sh`, GLPI 11 et 12, issue #23)
 
 Complète le contrôle statique d'ergonomie par ce que voit un utilisateur. Le job `pages`, une fois
-par image de `pages-glpi-images` (GLPI 11.0.11 et 12.0.1 par défaut), installe et active le plugin
-dans un GLPI jetable, lance `seed-command` s'il est fourni, lit dans GLPI les pages du plugin
+par image de `pages-glpi-images` (GLPI 11.0.11 et 12.0.1 par défaut), compile les `.mo` s'ils ne
+sont pas versionnés (`checks/compile-locales.sh`, comme pour les tests d'intégration : le plugin est
+parcouru tel qu'il est livré), installe et active le plugin dans un GLPI jetable, lance `seed-command` s'il est fourni, lit dans GLPI les pages du plugin
 (`checks/crawl-data.php`), puis les ouvre dans Chromium (image Playwright de la CI de GRC,
 `checks/crawl-pages.py`, repris du parcours de GRC #1050) avec chaque compte de `pages-accounts` :
 `glpi` (administrateur) puis `tech` (technicien, sans droit d'administration) par défaut.

@@ -238,6 +238,21 @@ def load_exceptions(path):
     return out
 
 
+def park_mouse(pg):
+    """Souris hors de la page après un clic (GRC #1149).
+
+    Playwright laisse le pointeur là où il a cliqué (bouton de connexion, onglets des fiches du cœur),
+    et il y reste pour toutes les pages suivantes : l'élément qui se trouve sous ce point est mesuré
+    par axe-core dans son état survolé. Cas réel : un lien d'aide de GRC passait de #3a5693 (7,2:1)
+    à #cba14a (2,4:1, couleur de survol de la palette « auror ») quand il tombait sous le pointeur,
+    échec intermittent d'un run à l'autre du même code. Le contraste est contrôlé au repos.
+    """
+    try:
+        pg.mouse.move(-1, -1)
+    except Exception:
+        pass
+
+
 class Crawler:
     def __init__(self, args, data):
         self.base = args.base
@@ -333,6 +348,7 @@ class Crawler:
                     pg.wait_for_load_state('networkidle', timeout=5000)
                 except Exception:
                     pass
+            park_mouse(pg)
         return r
 
     def server_ms(self, pg):
@@ -478,6 +494,7 @@ class Crawler:
             pg.fill('input[type="password"]', password)
             pg.click('button[type="submit"]')
             pg.wait_for_load_state('load')
+            park_mouse(pg)
             ok = 'login_name' not in pg.content()
         except Exception as exc:
             print('connexion de %s : %s' % (login, str(exc).splitlines()[0][:200]))
@@ -630,6 +647,7 @@ class Crawler:
             pg.fill('input[type="password"]', password)
             pg.click('button[type="submit"]')
             pg.wait_for_load_state('load')
+            park_mouse(pg)
             for page in AXE_REFERENCE:
                 pg.goto(self.base + '/' + page, wait_until='load')
                 base |= self.run_axe(pg)
