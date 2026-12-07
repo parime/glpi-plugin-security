@@ -5,6 +5,8 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+## v1.13.0
+
 ### Ajouté
 - Branches `main` et `dev` protégées contre la suppression : `scripts/protect-branches.sh` applique
   la protection (une protection existante est conservée, seuls la suppression et le force push sont
