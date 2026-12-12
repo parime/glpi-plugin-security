@@ -500,6 +500,41 @@ Code security). Une exception sans raison (pas de « : ») fait échouer le job.
 Lancement local (Docker requis), depuis ce dépôt : `bash checks/check-secrets.sh <dossier> [exceptions]`,
 `bash checks/check-dependencies.sh <dossier> [exceptions]`.
 
+## Analyse SonarQube Cloud (`.github/workflows/sonar.yml`, issue #62)
+
+Workflow réutilisable distinct des contrôles de sécurité : fiabilité, sécurité, maintenabilité, code
+dupliqué et couverture des tests sur [SonarQube Cloud](https://sonarcloud.io/organizations/parime)
+(offre Free, dépôts publics), barrière qualité commentée sur chaque PR par l'application GitHub.
+
+- **Couverture** : les tests unitaires (sans GLPI, `tests/Unit` par défaut, ou `unit-command`) sont
+  lancés avec pcov et produisent un rapport clover. Les rapports clover des tests d'intégration
+  peuvent s'y ajouter : le plugin les publie en artefact plus tôt dans la même exécution (job dont
+  dépend l'appel, `needs:`) et les nomme avec `coverage-artifacts` ; `coverage-source-root`
+  remplace le dossier du plugin dans le conteneur GLPI par celui du dépôt.
+- **Sans jeton, rien** : si le secret `SONAR_TOKEN` est absent (pas encore configuré, PR d'un fork,
+  Dependabot), le job passe en vert avec un avis, sans analyse.
+- **Réglages par dépôt** : `sonar-project.properties` à la racine (`sonar.projectKey`, à corriger
+  ici si la clé du projet diffère de `parime_<dépôt>`, sources, exclusions, tests, version de PHP).
+
+```yaml
+name: SonarQube Cloud
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  sonar:
+    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.14.0
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+```
+
+Côté SonarQube Cloud, une fois par projet : désactiver l'analyse automatique (Administration,
+Analysis Method), sinon l'analyse envoyée par la CI est refusée. Côté GitHub : secret d'organisation
+`SONAR_TOKEN` ouvert aux dépôts publics.
+
 ## Contrôles lourds seulement quand ils servent (`heavy-paths`)
 
 Les contrôles qui démarrent un vrai GLPI (« Contrôles dans un vrai GLPI », tests d'intégration en

@@ -1,0 +1,21 @@
+# Analyse SonarQube Cloud de ce dépôt, par le workflow réutilisable qu'il publie (issue #62).
+# Sans secret SONAR_TOKEN (avant la configuration, PR d'un fork), le job passe en vert sans analyse.
+name: SonarQube Cloud
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sonar:
+    uses: ./.github/workflows/sonar.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

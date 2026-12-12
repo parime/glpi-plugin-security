@@ -1,0 +1,180 @@
+# Analyse SonarQube Cloud des plugins GLPI de parime (issue #62) : workflow réutilisable.
+#
+# Fiabilité, sécurité, maintenabilité, code dupliqué et couverture des tests, avec la barrière
+# qualité commentée sur chaque PR par l'application SonarQube Cloud. La couverture vient des tests
+# unitaires lancés ici avec pcov (rapport clover), et, si le plugin les fournit en artefact, des
+# rapports clover de ses tests d'intégration.
+#
+# Dans le dépôt d'un plugin (.github/workflows/sonar.yml) :
+#
+#   name: SonarQube Cloud
+#   on:
+#     push:
+#       branches: [main]
+#     pull_request:
+#   permissions:
+#     contents: read
+#   jobs:
+#     sonar:
+#       uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.14.0
+#       secrets:
+#         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+#       # with:
+#       #   setup-command: python3 tools/build_locales.py     (facultatif, avant les tests)
+#       #   coverage-artifacts: coverage-integration-*        (facultatif)
+#
+# Clé du projet et réglages d'analyse : sonar-project.properties à la racine du plugin
+# (sonar.projectKey, sources, exclusions). Le jeton SONAR_TOKEN est un secret de l'organisation
+# GitHub. Sans jeton (avant la configuration, PR d'un fork, Dependabot), le job passe en vert avec
+# un avis et n'analyse rien : aucun dépôt ne devient rouge à cause de SonarQube Cloud.
+#
+# Analyse automatique de SonarQube Cloud : à désactiver dans chaque projet (Administration,
+# Analysis Method), sinon l'analyse par la CI est refusée.
+name: Analyse SonarQube Cloud
+
+on:
+  workflow_call:
+    inputs:
+      php-version:
+        description: Version de PHP des tests unitaires
+        required: false
+        type: string
+        default: '8.3'
+      setup-command:
+        description: "Commande lancée après composer install et avant les tests (par exemple compilation des traductions)"
+        required: false
+        type: string
+        default: ''
+      unit-command:
+        description: "Commande des tests unitaires, sans GLPI ; reçoit --coverage-clover <fichier>. Vide : vendor/bin/phpunit tests/Unit si les deux existent"
+        required: false
+        type: string
+        default: ''
+      coverage-artifacts:
+        description: "Motif des artefacts de couverture (clover) des tests d'intégration produits plus tôt dans la même exécution ; vide : aucun"
+        required: false
+        type: string
+        default: ''
+      coverage-source-root:
+        description: "Dossier du plugin dans l'environnement des tests d'intégration (par exemple /var/www/glpi/plugins/monplugin), remplacé par le dossier du dépôt dans les rapports clover"
+        required: false
+        type: string
+        default: ''
+      organization:
+        description: Clé de l'organisation SonarQube Cloud
+        required: false
+        type: string
+        default: parime
+    secrets:
+      SONAR_TOKEN:
+        description: Jeton d'analyse SonarQube Cloud (secret de l'organisation GitHub)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    name: SonarQube Cloud (couverture et qualité)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Jeton SonarQube Cloud présent
+        id: token
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=SonarQube Cloud::secret SONAR_TOKEN absent (pas encore configuré, PR d'un fork ou de Dependabot) : analyse sautée."
+          fi
+
+      # Historique complet : SonarQube Cloud s'en sert pour attribuer le nouveau code (blame).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+        if: steps.token.outputs.present == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tests unitaires présents
+        id: unit
+        if: steps.token.outputs.present == 'true'
+        env:
+          UNIT_COMMAND: ${{ inputs.unit-command }}
+        run: |
+          if [ -n "$UNIT_COMMAND" ] || { [ -f composer.json ] && [ -d tests/Unit ]; }; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=SonarQube Cloud::pas de composer.json ni de tests/Unit : analyse sans couverture des tests unitaires."
+          fi
+
+      - name: PHP avec pcov
+        if: steps.unit.outputs.run == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2 (SHA pinned)
+        with:
+          php-version: ${{ inputs.php-version }}
+          coverage: pcov
+          ini-values: pcov.directory=., pcov.exclude="~/vendor/~"
+
+      - name: Dépendances (composer install)
+        if: steps.unit.outputs.run == 'true'
+        run: composer install --no-progress --prefer-dist --no-interaction
+
+      - name: Préparation (setup-command)
+        if: steps.unit.outputs.run == 'true' && inputs.setup-command != ''
+        env:
+          SETUP_COMMAND: ${{ inputs.setup-command }}
+        run: bash -c "$SETUP_COMMAND"
+
+      # Un test unitaire en échec est déjà signalé par la CI du plugin : ici, il ne doit pas priver
+      # SonarQube Cloud de l'analyse. Le rapport est transmis s'il a été produit.
+      - name: Tests unitaires avec couverture (clover)
+        if: steps.unit.outputs.run == 'true'
+        env:
+          UNIT_COMMAND: ${{ inputs.unit-command }}
+        run: |
+          mkdir -p .sonar-coverage
+          cmd=${UNIT_COMMAND:-vendor/bin/phpunit tests/Unit}
+          bash -c "$cmd --coverage-clover .sonar-coverage/unit-clover.xml" \
+            || echo "::warning title=SonarQube Cloud::tests unitaires en échec, couverture partielle ou absente."
+
+      - name: Rapports de couverture des tests d'intégration
+        if: steps.token.outputs.present == 'true' && inputs.coverage-artifacts != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (SHA pinned)
+        continue-on-error: true
+        with:
+          pattern: ${{ inputs.coverage-artifacts }}
+          path: .sonar-coverage/integration
+
+      - name: Liste des rapports clover
+        id: reports
+        if: steps.token.outputs.present == 'true'
+        env:
+          SOURCE_ROOT: ${{ inputs.coverage-source-root }}
+        run: |
+          mkdir -p .sonar-coverage
+          # Noms fixes (integration-N.xml) : seuls des chemins connus arrivent dans les arguments.
+          n=0
+          while IFS= read -r -d '' f; do
+            n=$((n + 1))
+            mv "$f" ".sonar-coverage/integration-$n.xml"
+            if [ -n "$SOURCE_ROOT" ]; then
+              sed -i "s#${SOURCE_ROOT%/}/#${GITHUB_WORKSPACE}/#g" ".sonar-coverage/integration-$n.xml"
+            fi
+          done < <(find .sonar-coverage/integration -name '*.xml' -type f -print0 2>/dev/null)
+          rm -rf .sonar-coverage/integration
+          paths=$(find .sonar-coverage -maxdepth 1 -name '*.xml' -type f | sort | paste -sd, -)
+          echo "Rapports transmis : ${paths:-aucun}"
+          echo "paths=$paths" >> "$GITHUB_OUTPUT"
+
+      - name: Analyse SonarQube Cloud
+        if: steps.token.outputs.present == 'true'
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1 (SHA pinned)
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ inputs.organization }}
+            -Dsonar.php.coverage.reportPaths=${{ steps.reports.outputs.paths }}
