@@ -303,6 +303,9 @@ jobs:
         env:
           MODE: ${{ inputs.charter-mode }}
         run: bash .glpi-plugin-security/checks/check-charter.sh . "$MODE"
+      # Jeu commun de badges du README (charte section 10, issue #62) : avertissements seulement.
+      - name: Badges du README (jeu commun, ordre)
+        run: python3 .glpi-plugin-security/checks/check-readme-badges.py .
 
   entrypoints:
     name: Points d'entrée, matrice d'accès et exigences marketplace

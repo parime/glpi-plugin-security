@@ -1,5 +1,7 @@
 # glpi-plugin-security
 
+[![Licence: GPLv3](https://img.shields.io/badge/licence-GPLv3-blue)](LICENSE) [![CI](https://img.shields.io/github/actions/workflow/status/parime/glpi-plugin-security/self-test.yml?branch=main&label=CI)](https://github.com/parime/glpi-plugin-security/actions/workflows/self-test.yml) [![Version](https://img.shields.io/github/v/release/parime/glpi-plugin-security?label=version)](https://github.com/parime/glpi-plugin-security/releases/latest) [![Barrière qualité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Couverture](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=coverage)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Sécurité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Fiabilité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Maintenabilité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security)
+
 Contrôles de sécurité communs à tous les plugins GLPI de parime : les mêmes vérifications, à chaque
 push et pull request, sur chaque dépôt de plugin actuel et à venir.
 
@@ -536,6 +538,14 @@ Analysis Method), sinon l'analyse envoyée par la CI est refusée. Côté GitHub
 chaque dépôt (parime est un compte personnel, sans secret d'organisation), transmis par l'appel
 (`secrets: SONAR_TOKEN` comme ci-dessus, ou `secrets: inherit`). Organisation SonarQube Cloud :
 `sonar.organization` du `sonar-project.properties` (`parime`), ou l'entrée `organization`.
+
+## Badges du README (`checks/check-readme-badges.py`, avertissements)
+
+Même jeu de badges, dans le même ordre, sur la ligne qui suit le titre du README de chaque dépôt
+(charte de glpi-plugin-template, section 10) : licence, PHP minimal et versions GLPI (plugins),
+CI, dernière version, téléchargements, SonarQube Cloud (barrière qualité, couverture, sécurité,
+fiabilité, maintenabilité), traduction Weblate. Absents, doublons, badges hors du jeu et ordre
+sont annotés en avertissement, sans jamais faire échouer le job.
 
 ## Contrôles lourds seulement quand ils servent (`heavy-paths`)
 
