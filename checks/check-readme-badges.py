@@ -47,10 +47,13 @@ def main():
     # Dossier contrôlé : celui du dépôt ou un de ses sous-dossiers (fixtures), jamais au-dessus.
     base = os.path.realpath(os.getcwd())
     root = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else '.')
-    if os.path.commonpath([base, root]) != base:
+    if root != base and not root.startswith(base + os.sep):
         warn(f'dossier hors du dépôt refusé : {root}')
         return 0
-    path = os.path.join(root, 'README.md')
+    path = os.path.realpath(os.path.join(root, 'README.md'))
+    if not path.startswith(base + os.sep):
+        warn(f'fichier hors du dépôt refusé : {path}')
+        return 0
     if not os.path.isfile(path):
         warn('README.md absent')
         return 0
