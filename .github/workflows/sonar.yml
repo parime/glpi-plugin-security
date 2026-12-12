@@ -119,8 +119,9 @@ jobs:
           coverage: pcov
           ini-values: pcov.directory=., pcov.exclude="~/vendor/~"
 
+      # Sans composer.json (modèle de plugin), unit-command installe lui-même ses outils.
       - name: Dépendances (composer install)
-        if: steps.unit.outputs.run == 'true'
+        if: steps.unit.outputs.run == 'true' && hashFiles('composer.json') != ''
         run: composer install --no-progress --prefer-dist --no-interaction
 
       - name: Préparation (setup-command)
