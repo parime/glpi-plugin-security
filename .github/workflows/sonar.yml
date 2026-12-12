@@ -24,8 +24,9 @@
 #       #   coverage-artifacts: coverage-integration-*        (facultatif)
 #
 # Clé du projet et réglages d'analyse : sonar-project.properties à la racine du plugin
-# (sonar.projectKey, sources, exclusions). Le jeton SONAR_TOKEN est un secret de l'organisation
-# GitHub. Sans jeton (avant la configuration, PR d'un fork, Dependabot), le job passe en vert avec
+# (sonar.projectKey, sonar.organization, sources, exclusions). Le jeton SONAR_TOKEN est un secret
+# de chaque dépôt (parime est un compte personnel : pas de secret d'organisation), transmis par
+# l'appel (secrets: SONAR_TOKEN, ou secrets: inherit). Sans jeton (avant la configuration, PR d'un fork, Dependabot), le job passe en vert avec
 # un avis et n'analyse rien : aucun dépôt ne devient rouge à cause de SonarQube Cloud.
 #
 # Analyse automatique de SonarQube Cloud : à désactiver dans chaque projet (Administration,
@@ -61,13 +62,13 @@ on:
         type: string
         default: ''
       organization:
-        description: Clé de l'organisation SonarQube Cloud
+        description: "Clé de l'organisation SonarQube Cloud ; vide (par défaut) : sonar.organization de sonar-project.properties"
         required: false
         type: string
-        default: parime
+        default: ''
     secrets:
       SONAR_TOKEN:
-        description: Jeton d'analyse SonarQube Cloud (secret de l'organisation GitHub)
+        description: Jeton d'analyse SonarQube Cloud (secret du dépôt du plugin)
         required: false
 
 permissions:
@@ -153,6 +154,7 @@ jobs:
         if: steps.token.outputs.present == 'true'
         env:
           SOURCE_ROOT: ${{ inputs.coverage-source-root }}
+          ORGANIZATION: ${{ inputs.organization }}
         run: |
           mkdir -p .sonar-coverage
           # Noms fixes (integration-N.xml) : seuls des chemins connus arrivent dans les arguments.
@@ -167,7 +169,15 @@ jobs:
           rm -rf .sonar-coverage/integration
           paths=$(find .sonar-coverage -maxdepth 1 -name '*.xml' -type f | sort | paste -sd, -)
           echo "Rapports transmis : ${paths:-aucun}"
-          echo "paths=$paths" >> "$GITHUB_OUTPUT"
+          args="-Dsonar.php.coverage.reportPaths=$paths"
+          # Organisation : celle de sonar-project.properties, sauf si l'appel en donne une.
+          if [ -n "$ORGANIZATION" ]; then
+            case $ORGANIZATION in
+              *[!a-z0-9_-]*) echo "::error::clé d'organisation SonarQube Cloud invalide : $ORGANIZATION"; exit 1 ;;
+            esac
+            args="$args -Dsonar.organization=$ORGANIZATION"
+          fi
+          echo "args=$args" >> "$GITHUB_OUTPUT"
 
       - name: Analyse SonarQube Cloud
         if: steps.token.outputs.present == 'true'
@@ -175,6 +185,4 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
-          args: >
-            -Dsonar.organization=${{ inputs.organization }}
-            -Dsonar.php.coverage.reportPaths=${{ steps.reports.outputs.paths }}
+          args: ${{ steps.reports.outputs.args }}

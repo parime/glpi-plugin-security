@@ -514,7 +514,7 @@ dupliqué et couverture des tests sur [SonarQube Cloud](https://sonarcloud.io/or
 - **Sans jeton, rien** : si le secret `SONAR_TOKEN` est absent (pas encore configuré, PR d'un fork,
   Dependabot), le job passe en vert avec un avis, sans analyse.
 - **Réglages par dépôt** : `sonar-project.properties` à la racine (`sonar.projectKey`, à corriger
-  ici si la clé du projet diffère de `parime_<dépôt>`, sources, exclusions, tests, version de PHP).
+  ici si la clé du projet diffère de `parime_<dépôt>`, `sonar.organization`, sources, exclusions, tests, version de PHP).
 
 ```yaml
 name: SonarQube Cloud
@@ -532,8 +532,10 @@ jobs:
 ```
 
 Côté SonarQube Cloud, une fois par projet : désactiver l'analyse automatique (Administration,
-Analysis Method), sinon l'analyse envoyée par la CI est refusée. Côté GitHub : secret d'organisation
-`SONAR_TOKEN` ouvert aux dépôts publics.
+Analysis Method), sinon l'analyse envoyée par la CI est refusée. Côté GitHub : secret `SONAR_TOKEN` dans
+chaque dépôt (parime est un compte personnel, sans secret d'organisation), transmis par l'appel
+(`secrets: SONAR_TOKEN` comme ci-dessus, ou `secrets: inherit`). Organisation SonarQube Cloud :
+`sonar.organization` du `sonar-project.properties` (`parime`), ou l'entrée `organization`.
 
 ## Contrôles lourds seulement quand ils servent (`heavy-paths`)
 
