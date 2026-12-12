@@ -5,6 +5,14 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Ajouté
+- Workflow réutilisable `sonar.yml` (issue #62) : analyse SonarQube Cloud lancée par la CI, avec la
+  couverture des tests unitaires (pcov, rapport clover) et, en option, les rapports clover des tests
+  d'intégration fournis en artefact. Action `SonarSource/sonarqube-scan-action` épinglée par SHA.
+  Sans secret `SONAR_TOKEN` (avant la configuration, PR d'un fork), le job passe en vert avec un avis.
+- Contrôle `checks/check-readme-badges.py` (avertissements, job de la charte) : jeu commun de badges
+  du README, sur la ligne qui suit le titre et dans l'ordre de la charte.
+
 ## v1.13.0
 
 ### Ajouté
