@@ -44,7 +44,12 @@ def warn(msg):
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else '.'
+    # Dossier contrôlé : celui du dépôt ou un de ses sous-dossiers (fixtures), jamais au-dessus.
+    base = os.path.realpath(os.getcwd())
+    root = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else '.')
+    if os.path.commonpath([base, root]) != base:
+        warn(f'dossier hors du dépôt refusé : {root}')
+        return 0
     path = os.path.join(root, 'README.md')
     if not os.path.isfile(path):
         warn('README.md absent')
