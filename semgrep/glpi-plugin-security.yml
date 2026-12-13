@@ -112,9 +112,38 @@ rules:
       protection des réseaux privés, dans la même classe que l'appel.
     paths:
       exclude: ["/tests/**", "*Test.php"]
+    # Motifs PHP structurels : un appel cité dans un commentaire ou une chaîne ne compte pas (#68).
+    # « new Client( » n'est retenu que si Client peut être Guzzle : nom écrit en entier, alias de
+    # GuzzleHttp\Client, ou nom court que le fichier n'importe pas d'une autre classe.
     patterns:
-      - pattern-regex: '(?sm)(?:\A|^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w+)(?!(?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*?Toolbox::isUrlSafe\s*\()(?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*?(?P<CALL>Toolbox::getGuzzleClient\s*\(|Toolbox::callCurl\s*\(|\bcurl_init\s*\(|\bcurl_multi_init\s*\(|\bnew\s+\\?(?:GuzzleHttp\\)?Client\s*\(|\bnew\s+\\?(?:Glpi\\Toolbox\\)?HttpClient\s*\()'
-      - focus-metavariable: $CALL
+      - pattern-either:
+          - pattern: Toolbox::getGuzzleClient(...)
+          - pattern: \Toolbox::getGuzzleClient(...)
+          - pattern: Toolbox::callCurl(...)
+          - pattern: \Toolbox::callCurl(...)
+          - pattern: curl_init(...)
+          - pattern: \curl_init(...)
+          - pattern: curl_multi_init(...)
+          - pattern: \curl_multi_init(...)
+          - pattern: new GuzzleHttp\Client(...)
+          - pattern: new \GuzzleHttp\Client(...)
+          - pattern: new HttpClient(...)
+          - pattern: new Glpi\Toolbox\HttpClient(...)
+          - pattern: new \Glpi\Toolbox\HttpClient(...)
+          - patterns:
+              - pattern-inside: |
+                  use GuzzleHttp\Client as $ALIAS;
+                  ...
+              - pattern: new $ALIAS(...)
+          - patterns:
+              - pattern: new Client(...)
+              # Client importé d'une autre classe (« use Autre\Client; », « use X as Client; ») :
+              # appels suivant l'import écartés.
+              - pattern-not-regex: '(?smi)^[ \t]*use[ \t]+(?!\\?GuzzleHttp\\Client[ \t]*;)(?:[\w\\]*\\)?Client[ \t]*;.*'
+              - pattern-not-regex: '(?smi)^[ \t]*use[ \t]+(?!\\?GuzzleHttp\\Client[ \t])[\w\\]+[ \t]+as[ \t]+Client[ \t]*;.*'
+      # Portée sûre : une classe (de sa déclaration à la suivante) ou le début du fichier jusqu'à la
+      # première classe, qui appelle Toolbox::isUrlSafe( sur une ligne de code (pas un commentaire).
+      - pattern-not-regex: '(?sm)(?:\A|^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w+)(?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*?^(?![ \t]*(?:\*|//|#|/\*))(?:(?!//)[^\n])*?Toolbox::isUrlSafe\s*\((?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*'
 
   # --- Revue de sécurité de la marketplace, grcmanager 2.11.0 (parime/glpi-iso27001-management#280) ---
 
