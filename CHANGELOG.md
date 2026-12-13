@@ -5,6 +5,8 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+## v1.15.0
+
 ### Ajouté
 - Règle Semgrep bloquante `glpi-outgoing-http-without-url-allowlist` (audit interne, GRC) : appel
   HTTP sortant (Guzzle, `Glpi\Toolbox\HttpClient`, cURL) dans une classe qui ne consulte jamais
