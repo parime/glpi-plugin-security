@@ -108,16 +108,22 @@ l'appel, avant toute résolution DNS et en plus de la protection des réseaux pr
 place), pour l'adresse et chaque cible de redirection (ou redirections refusées) :
 
 ```php
-if (method_exists(\Toolbox::class, 'isUrlSafe') && !\Toolbox::isUrlSafe($url)) {
+// $checked : copie de $url reconstruite en protocole://hôte[/chemin][?requête], sans port ni
+// identifiants ; la requête part vers $url complète.
+if (method_exists(\Toolbox::class, 'isUrlSafe') && !\Toolbox::isUrlSafe($checked)) {
     // refus, avec un message traduit qui nomme GLPI_SERVERSIDE_URL_ALLOWLIST
 }
 ```
 
+Décision du mainteneur : la liste est respectée pour le protocole et l'hôte ; le port n'est pas
+contrôlé (la liste par défaut du cœur refuse tout port explicite), pour ne pas couper les connecteurs
+existants configurés sur un port (`:8443`, `:2376`, `:9443`). Modèle : `Compat\Http::isAllowedByGlpi()`
+et `withoutPortAndCredentials()` de
+[glpi-plugin-template](https://github.com/parime/glpi-plugin-template/blob/main/src/Compat/Http.php).
+
 GLPI 12 a retiré `Toolbox::isUrlSafe()` et la constante (remplacée par
 `GLPI_SERVERSIDE_URL_ALLOWED_PRIVATE_NETWORKS_CONTEXTS`, appliquée par `Glpi\Toolbox\HttpClient`) :
-l'appel reste donc conditionné à l'existence de la méthode. La liste par défaut du cœur refuse une
-adresse avec un port explicite ou des identifiants (`https://hote:8443/`) : l'administrateur ajoute
-une expression pour ses connecteurs dans `GLPI_SERVERSIDE_URL_ALLOWLIST`.
+l'appel reste donc conditionné à l'existence de la méthode.
 
 Auto-test : cas `ruleid:` / `ok:` dans `semgrep/glpi-plugin-security.php`, et
 `tests/fixtures/secbad/inc/export.php` (signalé) face à `tests/fixtures/secgood/inc/export.php`

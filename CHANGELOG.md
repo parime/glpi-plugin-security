@@ -9,7 +9,9 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 - Règle Semgrep bloquante `glpi-outgoing-http-without-url-allowlist` (audit interne, GRC) : appel
   HTTP sortant (Guzzle, `Glpi\Toolbox\HttpClient`, cURL) dans une classe qui ne consulte jamais
   `Toolbox::isUrlSafe()`, donc qui contourne la liste d'adresses autorisées côté serveur de GLPI 11
-  (`GLPI_SERVERSIDE_URL_ALLOWLIST`). Cas secbad / secgood (`inc/export.php`) vérifiés par l'auto-test.
+  (`GLPI_SERVERSIDE_URL_ALLOWLIST`). Contrôle attendu : protocole et hôte ; le port n'est pas
+  contrôlé, pour ne pas couper les connecteurs existants (README). Cas secbad / secgood
+  (`inc/export.php`) vérifiés par l'auto-test.
 
 ### Modifié
 - Règle `glpi-csv-cell-from-user-input` (avertissement sur quelques clés) remplacée par la règle

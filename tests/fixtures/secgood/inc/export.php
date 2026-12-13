@@ -45,7 +45,10 @@ final class PluginSecgoodConnector
 {
     public static function fetch(string $url): string
     {
-        if (method_exists(\Toolbox::class, 'isUrlSafe') && !\Toolbox::isUrlSafe($url)) {
+        // Protocole et hôte contrôlés, pas le port (connecteurs existants sur un port explicite).
+        $parts = parse_url($url);
+        $checked = ($parts['scheme'] ?? '') . '://' . ($parts['host'] ?? '') . ($parts['path'] ?? '');
+        if (method_exists(\Toolbox::class, 'isUrlSafe') && !\Toolbox::isUrlSafe($checked)) {
             return '';
         }
         $client = \Toolbox::getGuzzleClient(['timeout' => 5, 'allow_redirects' => false]);
