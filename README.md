@@ -183,7 +183,7 @@ développement. Le contrôle liste ce que `git archive HEAD` produit et échoue 
 de CI ou d'analyse à la racine du dépôt : `tests/`, `.github/`, `.semgrep/`, `phpstan*`,
 `.phpstan-bootstrap.php`, `phpunit*`, `.php-cs-fixer*`, `phpcs.xml*`, `.editorconfig`,
 `.yamllint*`, `.gitignore`, `.gitattributes`, `.glpi-security-exceptions`, `docker-compose*`,
-`package.json`… Un fichier en trop s'exclut avec `export-ignore` dans `.gitattributes`.
+`package.json`, `sonar-project.properties`… Un fichier en trop s'exclut avec `export-ignore` dans `.gitattributes`.
 
 ### Workflows GitHub Actions (`checks/check-workflows.sh`)
 

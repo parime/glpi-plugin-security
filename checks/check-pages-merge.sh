@@ -11,7 +11,7 @@
 set -uo pipefail
 DIR=$1 REPORTS=$2 COUNT=$3 EXCEPTIONS=${4:-} MODE=${5:-error} TABS_MODE=${6:-error}
 LEVEL=$([ "$MODE" = warning ] && echo warning || echo error)
-HERE=$(dirname "$0")
+HERE=$(cd "$(dirname "$0")" && pwd)
 W=$(mktemp -d)
 
 EXC_ARG=()
@@ -27,7 +27,13 @@ if [ ${#reports[@]} -eq 0 ]; then
   echo "::$LEVEL::crawl : aucun rapport de tranche dans $REPORTS ($COUNT attendus)"
   echo "RESULT crawl pages=0 anomalies=1"
 else
-  python3 "$HERE/crawl-pages.py" --merge "${reports[@]}" --shards "$COUNT" --mode "$MODE" --tabs-mode "$TABS_MODE" "${EXC_ARG[@]}"
+  # crawl-pages.py ne lit que dans son dossier courant : rapports copiés dans le dossier de travail.
+  copies=()
+  for i in "${!reports[@]}"; do
+    cp "${reports[$i]}" "$W/report-$i.json"
+    copies+=("report-$i.json")
+  done
+  (cd "$W" && python3 "$HERE/crawl-pages.py" --merge "${copies[@]}" --shards "$COUNT" --mode "$MODE" --tabs-mode "$TABS_MODE" "${EXC_ARG[@]}")
   CRAWL=$?
 fi
 

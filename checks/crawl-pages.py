@@ -58,6 +58,7 @@ import fnmatch
 import hashlib
 import html
 import json
+import os
 import re
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -195,11 +196,29 @@ TAB_FOCUS_JS = '''(index) => { %s
 
 
 # Liens du HTML reçu (tranches) : balises <a href>, comme le sélecteur a[href] du navigateur.
-RAW_LINK = re.compile(r'<a\b([^>]*?)\shref\s*=\s*(["\'])(.*?)\2([^>]*)>', re.I | re.S)
+# Deux expressions linéaires (balise, puis son attribut href) : une seule, avec ses parties
+# paresseuses qui se chevauchaient, avait un coût super-linéaire sur un long HTML (Sonar S8786).
+RAW_LINK = re.compile(r'<a\b([^>]*)>', re.I)
+RAW_HREF = re.compile(r'\shref\s*=\s*(?:"([^"]*)"|\'([^\']*)\')', re.I)
 # Lien masqué du HTML reçu (classe bs-invisible, visibility: hidden), écarté comme dans links() (issue #50).
 RAW_HIDDEN = re.compile(r'class\s*=\s*["\'][^"\']*\bbs-invisible\b|visibility\s*:\s*hidden', re.I)
 # Paramètres propres à chaque instance de GLPI (jetons) : ignorés pour répartir les pages.
 VOLATILE = re.compile(r'csrf|token', re.I)
+
+
+def open_work(path, mode='r'):
+    """Fichier du parcours (données, axe-core, exceptions, rapports), confiné au dossier de travail.
+
+    Le dossier courant est le dossier de travail : /work du conteneur Playwright (check-pages.sh), le
+    dossier temporaire de check-pages-merge.sh. Un chemin qui en sort (.., lien symbolique, chemin
+    absolu ailleurs) est refusé : le parcours ne lit ni n'écrit aucun autre fichier (SonarQube Cloud
+    pythonsecurity:S8707).
+    """
+    base = os.path.realpath(os.getcwd())
+    full = os.path.realpath(path)
+    if full.startswith(base + os.sep):
+        return open(full, mode, encoding='utf-8')
+    sys.exit('::error::crawl : fichier hors du dossier de travail refusé : %s' % path)
 
 
 def page_key(name):
@@ -224,7 +243,7 @@ def load_exceptions(path):
     if not path:
         return out
     try:
-        with open(path, encoding='utf-8') as f:
+        with open_work(path) as f:
             lines = f.read().splitlines()
     except OSError:
         return out
@@ -270,7 +289,7 @@ class Crawler:
         self.max_ms = args.max_ms
         self.shard, self.shards = args.shard_index, args.shard_count
         self.raw = ''
-        with open(args.axe, encoding='utf-8') as f:
+        with open_work(args.axe) as f:
             self.axe = f.read()
         self.tab = ('[data-bs-toggle="tab"][data-glpi-ajax-content*="%s" i], [data-bs-toggle="tab"][href*="%s" i]'
                     % (args.key, args.key))
@@ -307,10 +326,11 @@ class Crawler:
     def raw_links(self, body, url):
         """Liens vers le plugin du HTML reçu du serveur (même filtre que links())."""
         out = []
-        for before, _, href, after in RAW_LINK.findall(body or ''):
-            if RAW_HIDDEN.search(before + ' ' + after):
+        for attrs in RAW_LINK.findall(body or ''):
+            m = RAW_HREF.search(attrs)
+            if not m or RAW_HIDDEN.search(attrs[:m.start()] + ' ' + attrs[m.end():]):
                 continue
-            href = html.unescape(href).strip()
+            href = html.unescape(m.group(1) if m.group(1) is not None else m.group(2)).strip()
             if href and not href.startswith(('#', 'javascript:', 'mailto:')):
                 rel = self.rel(urljoin(url, href))
                 if rel and rel.startswith(self.prefix) and rel.split('?')[0].endswith('.php'):
@@ -777,7 +797,7 @@ def main():
     if args.merge is not None:
         reports = []
         for path in args.merge:
-            with open(path, encoding='utf-8') as f:
+            with open_work(path) as f:
                 reports.append(json.load(f))
         count = args.shards or reports[0]['shard'][1]
         got = sorted({r['shard'][0] for r in reports if r['shard'][1] == count})
@@ -797,7 +817,7 @@ def main():
         ap.error('url GLPI, --key, --data et --axe sont obligatoires pour parcourir')
     args.base = args.base.rstrip('/')
     accounts = args.account or ['glpi:glpi', 'tech:tech']
-    with open(args.data, encoding='utf-8') as f:
+    with open_work(args.data) as f:
         lines = f.read().strip().splitlines()
     data = json.loads(lines[-1]) if lines else {}
     crawler = Crawler(args, data)
@@ -808,7 +828,7 @@ def main():
     report = {'shard': [args.shard_index, args.shard_count], 'prefix': crawler.prefix, 'accounts': accounts_res}
 
     if args.report:
-        with open(args.report, 'w', encoding='utf-8') as f:
+        with open_work(args.report, 'w') as f:
             json.dump(report, f)
         for res in accounts_res:
             print('tranche %s, %s : %d pages parcourues, %d demandées pour leurs liens, %d anomalie(s) brute(s)'

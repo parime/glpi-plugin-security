@@ -254,10 +254,13 @@ jobs:
           d=$(mktemp -d); cp -r tests/fixtures/archive/. "$d"; rm "$d/gitattributes-clean"
           git -C "$d" init -q && git -C "$d" add -A
           git -C "$d" -c user.name=ci -c user.email=ci@example.org commit -qm fixture
-          if bash checks/check-archive.sh "$d"; then
+          if out=$(bash checks/check-archive.sh "$d"); then
             echo "::error::le contrôle de l'archive ne détecte plus tests/ et phpstan.neon"
             exit 1
           fi
+          echo "$out"
+          # Réglages de l'analyse SonarQube Cloud : outillage, absents de l'archive publiée.
+          grep -q '^  sonar-project\.properties$' <<< "$out" || { echo "::error::sonar-project.properties non signalé"; exit 1; }
       - name: avec export-ignore, doit passer
         run: |
           d=$(mktemp -d); cp -r tests/fixtures/archive/. "$d"; mv "$d/gitattributes-clean" "$d/.gitattributes"
@@ -343,6 +346,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
       - run: shellcheck checks/*.sh
+      # Parcours des pages : fichiers confinés au dossier de travail (dossier courant), chemin hors
+      # de ce dossier refusé, par « .. » comme par un lien symbolique (SonarQube Cloud S8707).
+      - name: crawl-pages.py refuse un fichier hors du dossier de travail
+        run: |
+          w=$(mktemp -d); cd "$w"
+          ln -s /etc/hostname lien.json
+          for f in /etc/hostname ../../etc/hostname lien.json; do
+            out=$(python3 "$GITHUB_WORKSPACE/checks/crawl-pages.py" --merge "$f" 2>&1) && { echo "$out"; echo "::error::$f accepté"; exit 1; }
+            grep -q "hors du dossier de travail refusé" <<< "$out" || { echo "$out"; echo "::error::$f : refus non signalé"; exit 1; }
+          done
+          # Rapport du dossier de travail : lu (ici, tranche 2/2 manquante signalée).
+          echo '{"shard": [1, 2], "prefix": "plugins/", "accounts": []}' > report.json
+          out=$(python3 "$GITHUB_WORKSPACE/checks/crawl-pages.py" --merge report.json --shards 2 2>&1) || true
+          grep -q "rapports des tranches incomplets" <<< "$out" || { echo "$out"; echo "::error::rapport du dossier de travail non lu"; exit 1; }
 
   analyses:
     name: Gitleaks, Trivy et langages CodeQL (secbad échoue, secgood passe)

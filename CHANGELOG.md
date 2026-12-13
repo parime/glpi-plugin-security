@@ -13,6 +13,28 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 - Contrôle `checks/check-readme-badges.py` (avertissements, job de la charte) : jeu commun de badges
   du README, sur la ligne qui suit le titre et dans l'ordre de la charte.
 
+### Modifié
+- Archive publiée (`check-archive.sh`) : `sonar-project.properties` à la racine est de l'outillage
+  d'analyse, refusé dans l'archive comme `phpunit*` ou `phpstan*`. Les plugins qui l'ont ajouté
+  pour SonarQube Cloud l'excluent par `/sonar-project.properties export-ignore` dans
+  `.gitattributes` avant de passer à cette version (sinon le job de l'archive échoue).
+
+### Corrigé
+- Constats SonarQube Cloud (sécurité C vers A) :
+  - parcours des pages (`crawl-pages.py`) : données, axe-core, exceptions et rapports de tranche ne
+    sont lus ou écrits que dans le dossier de travail (dossier courant : `/work` du conteneur, dossier
+    temporaire de `check-pages-merge.sh`), chemin résolu (`realpath`) puis comparé au dossier ; tout
+    autre chemin est refusé (S8707). Auto-test : `/etc/...`, `..` et lien symbolique refusés ;
+  - téléchargements d'axe-core et d'actionlint limités à HTTPS, redirections comprises
+    (`--proto =https --proto-redir =https`, S6506) ;
+  - `check-upgrade.sh` : `http://localhost` vise le GLPI de test du conteneur, sans réseau
+    extérieur (faux positif S5332 justifié en commentaire).
+- Parcours en tranches : les liens du HTML reçu sont lus par deux expressions linéaires (balise,
+  puis attribut `href`) au lieu d'une expression au coût super-linéaire sur un long HTML (S8786).
+- `check-readme-badges.py` : `main` ne renvoie plus une constante (S3516), code de sortie inchangé.
+- `sonar-project.properties` : règle de style shell:S7688 (« [[ » plutôt que « [ ») écartée, avec
+  sa justification (scripts déjà contrôlés par shellcheck, réécriture risquée pour tous les plugins).
+
 ## v1.13.0
 
 ### Ajouté

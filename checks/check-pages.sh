@@ -57,7 +57,7 @@ docker exec -u www-data "$C" php /tmp/crawl-data.php "$KEY" "${ADMIN%%:*}" "${AD
   || { echo "::error::données du parcours illisibles (crawl-data.php)"; cat "$W/data.json"; exit 1; }
 echo "Données : $(tail -1 "$W/data.json" | head -c 2000)"
 if [ "$(sha256sum "$W/axe.min.js" 2>/dev/null | cut -d' ' -f1)" != "$AXE_SHA256" ]; then
-  curl -fsSL "$AXE_URL" -o "$W/axe.min.js" || { echo "::error::axe-core indisponible"; exit 1; }
+  curl -fsSL --proto =https --proto-redir =https "$AXE_URL" -o "$W/axe.min.js" || { echo "::error::axe-core indisponible"; exit 1; }
   [ "$(sha256sum "$W/axe.min.js" | cut -d' ' -f1)" = "$AXE_SHA256" ] || { echo "::error::empreinte d'axe-core inattendue"; exit 1; }
 fi
 EXC_ARG=()
@@ -76,8 +76,9 @@ if [ -n "$SHARD" ]; then
 fi
 
 # Le navigateur partage le réseau du conteneur GLPI : http://localhost est GLPI lui-même.
+# Dossier courant /work : crawl-pages.py ne lit et n'écrit que dans son dossier de travail.
 MSYS_NO_PATHCONV=1 docker run --rm --network "container:$C" \
-  -v "$HERE:/checks:ro" -v "$(hostpath "$W"):/work" "$PLAYWRIGHT_IMAGE" \
+  -v "$HERE:/checks:ro" -v "$(hostpath "$W"):/work" -w /work "$PLAYWRIGHT_IMAGE" \
   sh -c 'pip install --quiet --disable-pip-version-check --root-user-action=ignore playwright==1.57.0 && exec python -u /checks/crawl-pages.py "$@"' sh \
   http://localhost --key "$KEY" --data /work/data.json --axe /work/axe.min.js --max-ms "$MAX_MS" --mode "$MODE" --tabs-mode "$TABS_MODE" \
   "${EXC_ARG[@]}" "${ACC_ARG[@]}" "${SHARD_ARG[@]}" | tee "$W/crawl.log"
