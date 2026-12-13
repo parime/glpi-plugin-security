@@ -15,7 +15,7 @@ FORBIDDEN='^(tests|\.github|\.glpi-security-exceptions\.d|\.semgrep|\.phpstan[^/
 FORBIDDEN+='|^(phpstan[^/]*|\.phpstan-bootstrap\.php|phpunit[^/]*|\.phpunit[^/]*|\.php-cs-fixer[^/]*|\.php_cs[^/]*'
 FORBIDDEN+='|phpcs\.xml[^/]*|psalm\.xml[^/]*|rector\.php|infection\.json[^/]*|\.editorconfig|\.yamllint[^/]*'
 FORBIDDEN+='|\.gitignore|\.gitattributes|\.glpi-security-exceptions|docker-compose[^/]*|Dockerfile|\.dockerignore'
-FORBIDDEN+='|package\.json|package-lock\.json|\.eslintrc[^/]*|\.stylelintrc[^/]*)$'
+FORBIDDEN+='|package\.json|package-lock\.json|\.eslintrc[^/]*|\.stylelintrc[^/]*|sonar-project\.properties)$'
 
 files=$(git -C "$DIR" archive HEAD | tar -t)
 extra=$(printf '%s\n' "$files" | grep -E "$FORBIDDEN" | awk -F/ '{print ($2 == "" ? $0 : $1 "/")}' | sort -u || true)

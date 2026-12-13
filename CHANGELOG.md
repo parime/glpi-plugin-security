@@ -13,6 +13,12 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 - Contrôle `checks/check-readme-badges.py` (avertissements, job de la charte) : jeu commun de badges
   du README, sur la ligne qui suit le titre et dans l'ordre de la charte.
 
+### Modifié
+- Archive publiée (`check-archive.sh`) : `sonar-project.properties` à la racine est de l'outillage
+  d'analyse, refusé dans l'archive comme `phpunit*` ou `phpstan*`. Les plugins qui l'ont ajouté
+  pour SonarQube Cloud l'excluent par `/sonar-project.properties export-ignore` dans
+  `.gitattributes` avant de passer à cette version (sinon le job de l'archive échoue).
+
 ### Corrigé
 - Constats SonarQube Cloud (sécurité C vers A) :
   - parcours des pages (`crawl-pages.py`) : données, axe-core, exceptions et rapports de tranche ne

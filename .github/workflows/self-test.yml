@@ -254,10 +254,13 @@ jobs:
           d=$(mktemp -d); cp -r tests/fixtures/archive/. "$d"; rm "$d/gitattributes-clean"
           git -C "$d" init -q && git -C "$d" add -A
           git -C "$d" -c user.name=ci -c user.email=ci@example.org commit -qm fixture
-          if bash checks/check-archive.sh "$d"; then
+          if out=$(bash checks/check-archive.sh "$d"); then
             echo "::error::le contrôle de l'archive ne détecte plus tests/ et phpstan.neon"
             exit 1
           fi
+          echo "$out"
+          # Réglages de l'analyse SonarQube Cloud : outillage, absents de l'archive publiée.
+          grep -q '^  sonar-project\.properties$' <<< "$out" || { echo "::error::sonar-project.properties non signalé"; exit 1; }
       - name: avec export-ignore, doit passer
         run: |
           d=$(mktemp -d); cp -r tests/fixtures/archive/. "$d"; mv "$d/gitattributes-clean" "$d/.gitattributes"
