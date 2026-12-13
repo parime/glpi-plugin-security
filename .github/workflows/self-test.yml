@@ -300,6 +300,16 @@ jobs:
             || { echo "::error::le mode avertissement n'annote plus les écarts"; exit 1; }
       - name: secgood doit passer en mode bloquant
         run: bash checks/check-charter.sh tests/fixtures/secgood error
+      - name: Badges du README (secbad avertit, secgood conforme, jamais bloquant)
+        run: |
+          out=$(python3 checks/check-readme-badges.py tests/fixtures/secbad) \
+            || { echo "::error::le contrôle des badges ne doit jamais échouer"; exit 1; }
+          grep -q "::warning file=README.md::badges du README" <<< "$out" \
+            || { echo "$out"; echo "::error::le contrôle des badges ne signale plus les écarts"; exit 1; }
+          out=$(python3 checks/check-readme-badges.py tests/fixtures/secgood)
+          if grep -q "::warning" <<< "$out"; then
+            echo "$out"; echo "::error::secgood a le jeu commun de badges"; exit 1
+          fi
 
   entrypoints:
     name: Points d'entrée, matrice d'accès et exigences marketplace (secbad échoue, secgood passe)

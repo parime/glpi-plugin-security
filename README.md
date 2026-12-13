@@ -1,5 +1,7 @@
 # glpi-plugin-security
 
+[![Licence: GPLv3](https://img.shields.io/badge/licence-GPLv3-blue)](LICENSE) [![CI](https://img.shields.io/github/actions/workflow/status/parime/glpi-plugin-security/self-test.yml?branch=main&label=CI)](https://github.com/parime/glpi-plugin-security/actions/workflows/self-test.yml) [![Version](https://img.shields.io/github/v/release/parime/glpi-plugin-security?label=version)](https://github.com/parime/glpi-plugin-security/releases/latest) [![Barrière qualité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Couverture](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=coverage)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Sécurité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Fiabilité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Maintenabilité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security)
+
 Contrôles de sécurité communs à tous les plugins GLPI de parime : les mêmes vérifications, à chaque
 push et pull request, sur chaque dépôt de plugin actuel et à venir.
 
@@ -499,6 +501,51 @@ Code security). Une exception sans raison (pas de « : ») fait échouer le job.
 
 Lancement local (Docker requis), depuis ce dépôt : `bash checks/check-secrets.sh <dossier> [exceptions]`,
 `bash checks/check-dependencies.sh <dossier> [exceptions]`.
+
+## Analyse SonarQube Cloud (`.github/workflows/sonar.yml`, issue #62)
+
+Workflow réutilisable distinct des contrôles de sécurité : fiabilité, sécurité, maintenabilité, code
+dupliqué et couverture des tests sur [SonarQube Cloud](https://sonarcloud.io/organizations/parime)
+(offre Free, dépôts publics), barrière qualité commentée sur chaque PR par l'application GitHub.
+
+- **Couverture** : les tests unitaires (sans GLPI, `tests/Unit` par défaut, ou `unit-command`) sont
+  lancés avec pcov et produisent un rapport clover. Les rapports clover des tests d'intégration
+  peuvent s'y ajouter : le plugin les publie en artefact plus tôt dans la même exécution (job dont
+  dépend l'appel, `needs:`) et les nomme avec `coverage-artifacts` ; `coverage-source-root`
+  remplace le dossier du plugin dans le conteneur GLPI par celui du dépôt.
+- **Sans jeton, rien** : si le secret `SONAR_TOKEN` est absent (pas encore configuré, PR d'un fork,
+  Dependabot), le job passe en vert avec un avis, sans analyse.
+- **Réglages par dépôt** : `sonar-project.properties` à la racine (`sonar.projectKey`, à corriger
+  ici si la clé du projet diffère de `parime_<dépôt>`, `sonar.organization`, sources, exclusions, tests, version de PHP).
+
+```yaml
+name: SonarQube Cloud
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  sonar:
+    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.14.0
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+```
+
+Côté SonarQube Cloud, une fois par projet : désactiver l'analyse automatique (Administration,
+Analysis Method), sinon l'analyse envoyée par la CI est refusée. Côté GitHub : secret `SONAR_TOKEN` dans
+chaque dépôt (parime est un compte personnel, sans secret d'organisation), transmis par l'appel
+(`secrets: SONAR_TOKEN` comme ci-dessus, ou `secrets: inherit`). Organisation SonarQube Cloud :
+`sonar.organization` du `sonar-project.properties` (`parime`), ou l'entrée `organization`.
+
+## Badges du README (`checks/check-readme-badges.py`, avertissements)
+
+Même jeu de badges, dans le même ordre, sur la ligne qui suit le titre du README de chaque dépôt
+(charte de glpi-plugin-template, section 10) : licence, PHP minimal et versions GLPI (plugins),
+CI, dernière version, téléchargements, SonarQube Cloud (barrière qualité, couverture, sécurité,
+fiabilité, maintenabilité), traduction Weblate. Absents, doublons, badges hors du jeu et ordre
+sont annotés en avertissement, sans jamais faire échouer le job.
 
 ## Contrôles lourds seulement quand ils servent (`heavy-paths`)
 
