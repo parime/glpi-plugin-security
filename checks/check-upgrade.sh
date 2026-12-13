@@ -130,9 +130,9 @@ JAR=/tmp/upgrade-cookies
 docker exec "$C" sh -c "rm -f $JAR; t=\$(curl -s -c $JAR -b $JAR http://localhost/ | grep -o 'name=\"_glpi_csrf_token\" value=\"[^\"]*\"' | sed 's/.*value=\"//;s/\"//'); curl -s -o /dev/null -c $JAR -b $JAR --data-urlencode login_name=glpi --data-urlencode login_password=glpi --data-urlencode _glpi_csrf_token=\$t -d noAUTO=1 http://localhost/front/login.php"
 for url in "${URLS[@]}"; do
   [ -n "$url" ] || continue
-  code=$(docker exec "$C" curl -s -L -o /tmp/upgrade-page.html -w '%{http_code}' -c "$JAR" -b "$JAR" "http://localhost$url")
+  code=$(docker exec "$C" curl -s -L -o /tmp/upgrade-page.html -w '%{http_code}' -c "$JAR" -b "$JAR" "http://localhost$url")  # NOSONAR (S5332) GLPI de test du conteneur, joint sur localhost : aucun réseau extérieur
   if [ "$code" != 200 ]; then
-    echo "::error::page $url : code $code après mise à jour (200 attendu)"; PAGES=1
+    echo "::error::page $url : code $code après mise à jour (200 attendu)"; PAGES=1  # NOSONAR (S5332) faux positif : simple message, aucune requête
   elif docker exec "$C" grep -Eq 'Fatal error|Uncaught |SQL error' /tmp/upgrade-page.html; then
     echo "::error::page $url : erreur affichée dans la page après mise à jour"; PAGES=1
   else

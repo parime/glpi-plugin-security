@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Badges du README (charte de glpi-plugin-template, section 10, issue #62) : même jeu, même ordre,
 # sur la ligne qui suit le titre, dans tous les dépôts de parime. Avertissements seulement : le
-# contrôle ne fait jamais échouer le job (code de sortie 0), il annote les écarts.
+# contrôle ne fait jamais échouer le job (main ne renvoie rien : code de sortie 0), il annote les écarts.
 #
 # Ordre : licence, PHP minimal, GLPI (plugins), CI, version, téléchargements, puis SonarQube Cloud
 # (barrière qualité, couverture, sécurité, fiabilité, maintenabilité), traduction Weblate.
@@ -49,19 +49,19 @@ def main():
     root = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else '.')
     if root != base and not root.startswith(base + os.sep):
         warn(f'dossier hors du dépôt refusé : {root}')
-        return 0
+        return
     path = os.path.realpath(os.path.join(root, 'README.md'))
     if not path.startswith(base + os.sep):
         warn(f'fichier hors du dépôt refusé : {path}')
-        return 0
+        return
     if not os.path.isfile(path):
         warn('README.md absent')
-        return 0
+        return
     lines = open(path, encoding='utf-8').read().split('\n')
     title = next((i for i, l in enumerate(lines) if l.startswith('# ')), None)
     if title is None:
         warn('pas de titre « # » dans README.md')
-        return 0
+        return
     # Ligne de badges : première ligne non vide après le titre.
     badge_line = next((l for l in lines[title + 1:] if l.strip()), '')
     found = []
@@ -85,8 +85,7 @@ def main():
         warn(f'ordre attendu : {expected}')
     if not missing and ranks == sorted(ranks):
         print('Badges du README conformes au jeu commun.')
-    return 0
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    main()

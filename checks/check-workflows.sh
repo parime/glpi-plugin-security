@@ -25,7 +25,7 @@ bin=${ACTIONLINT:-}
 if [ -z "$bin" ]; then
   tmp=$(mktemp -d)
   archive="$tmp/actionlint.tar.gz"
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$archive" \
+  curl -fsSL --proto =https --proto-redir =https --retry 5 --retry-all-errors --retry-delay 3 -o "$archive" \
     "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz" \
     || { echo "::error::téléchargement d'actionlint impossible"; exit 2; }
   echo "$sha256  $archive" | sha256sum -c --quiet - \
