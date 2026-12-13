@@ -5,6 +5,8 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+## v1.14.0
+
 ### Ajouté
 - Workflow réutilisable `sonar.yml` (issue #62) : analyse SonarQube Cloud lancée par la CI, avec la
   couverture des tests unitaires (pcov, rapport clover) et, en option, les rapports clover des tests
