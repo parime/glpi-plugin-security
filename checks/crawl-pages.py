@@ -216,9 +216,9 @@ def open_work(path, mode='r'):
     """
     base = os.path.realpath(os.getcwd())
     full = os.path.realpath(path)
-    if not full.startswith(base + os.sep):
-        sys.exit('::error::crawl : fichier hors du dossier de travail refusé : %s' % path)
-    return open(full, mode, encoding='utf-8')
+    if full.startswith(base + os.sep):
+        return open(full, mode, encoding='utf-8')
+    sys.exit('::error::crawl : fichier hors du dossier de travail refusé : %s' % path)
 
 
 def page_key(name):
