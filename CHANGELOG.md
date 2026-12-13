@@ -5,6 +5,19 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Ajouté
+- Règle Semgrep bloquante `glpi-outgoing-http-without-url-allowlist` (audit interne, GRC) : appel
+  HTTP sortant (Guzzle, `Glpi\Toolbox\HttpClient`, cURL) dans une classe qui ne consulte jamais
+  `Toolbox::isUrlSafe()`, donc qui contourne la liste d'adresses autorisées côté serveur de GLPI 11
+  (`GLPI_SERVERSIDE_URL_ALLOWLIST`). Cas secbad / secgood (`inc/export.php`) vérifiés par l'auto-test.
+
+### Modifié
+- Règle `glpi-csv-cell-from-user-input` (avertissement sur quelques clés) remplacée par la règle
+  bloquante `glpi-csv-cell-not-neutralized` : chaque ligne `fputcsv()`, en-têtes compris, passe par
+  le neutraliseur de formules du plugin (`neutralizeRow()` / `neutralizeCell()`, nom contenant
+  « neutralize »), appelé directement dans l'argument. Contrat du neutraliseur décrit dans le README.
+  Les plugins adoptent cette version une fois leurs exports et connecteurs corrigés.
+
 ## v1.14.0
 
 ### Ajouté

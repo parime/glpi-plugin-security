@@ -72,3 +72,61 @@ function vendorAutoload(): void
         require_once __DIR__ . '/vendor/autoload.php';
     }
 }
+
+function csvExports($fh, array $row, SplFileObject $file): void
+{
+    // ruleid: glpi-csv-cell-not-neutralized
+    fputcsv($fh, $row, ';');
+    // ruleid: glpi-csv-cell-not-neutralized
+    fputcsv($fh, ['Nom', $row['comment']], ';', '"', '');
+    // ruleid: glpi-csv-cell-not-neutralized
+    $file->fputcsv($row);
+    // ruleid: glpi-csv-cell-not-neutralized
+    fputcsv($fh, array_map('trim', $row));
+    // ok: glpi-csv-cell-not-neutralized
+    fputcsv($fh, Csv::neutralizeRow($row), ';');
+    // ok: glpi-csv-cell-not-neutralized
+    fputcsv($fh, Csv::neutralizeRow(['Nom', $row['comment']]), ';', '"', '');
+    // ok: glpi-csv-cell-not-neutralized
+    $file->fputcsv(\GlpiPlugin\Demo\Csv::neutraliseRow($row));
+    // ok: glpi-csv-cell-not-neutralized
+    fputcsv($fh, array_map([Csv::class, 'neutralizeCell'], $row));
+}
+
+class DemoConnectorWithoutAllowlist
+{
+    public function fetch(string $url): string
+    {
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $client = Toolbox::getGuzzleClient(['timeout' => 5]);
+
+        return (string) $client->request('GET', $url)->getBody();
+    }
+}
+
+final class DemoCurlWithoutAllowlist
+{
+    public function fetch(string $url): string
+    {
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $ch = curl_init($url);
+
+        return (string) curl_exec($ch);
+    }
+}
+
+final class DemoConnectorWithAllowlist
+{
+    public function fetch(string $url): string
+    {
+        if (method_exists(\Toolbox::class, 'isUrlSafe') && !\Toolbox::isUrlSafe($url)) {
+            return '';
+        }
+        // ok: glpi-outgoing-http-without-url-allowlist
+        $client = \Toolbox::getGuzzleClient(['allow_redirects' => false]);
+        // ok: glpi-outgoing-http-without-url-allowlist
+        $glpi12 = new \Glpi\Toolbox\HttpClient(self::class);
+
+        return (string) $client->request('GET', $url)->getBody() . get_class($glpi12);
+    }
+}

@@ -74,17 +74,46 @@ rules:
       - pattern-not-regex: '\{\{[^}]*\|\s*json_encode\s*\|\s*raw[^}]*\}\}'
       - pattern-not-regex: '\{\{\s*\w+_(html|dropdown)\s*\|\s*raw\s*\}\}'
 
-  - id: glpi-csv-cell-from-user-input
+  # Remplace glpi-csv-cell-from-user-input (avertissement limité à quelques clés « comment »,
+  # « name »…) : toutes les cellules d'un export passent par le neutraliseur du plugin.
+  - id: glpi-csv-cell-not-neutralized
     languages: [php]
-    severity: WARNING
+    severity: ERROR
     message: >-
-      Cellule CSV ecrite telle quelle : un texte saisi par un utilisateur commencant par = + - @
-      est execute comme formule par le tableur. Prefixer d'une apostrophe ces valeurs.
+      Ligne CSV écrite sans neutralisation : une cellule qui commence par = + - @, une tabulation
+      ou un retour chariot est interprétée comme formule par le tableur (injection de formule,
+      OWASP). Passer TOUTE la ligne, en-têtes compris, par le neutraliseur du plugin, appelé
+      directement dans l'argument : fputcsv($fh, Csv::neutralizeRow($row), ';'). Le nom de la
+      fonction ou de la méthode doit contenir « neutralize » (ou « neutralise »).
+    paths:
+      exclude: ["/tests/**", "*Test.php"]
     patterns:
-      - pattern: fputcsv($F, [..., $L[$K], ...], ...)
+      - pattern-either:
+          - pattern: fputcsv($F, $ROW, ...)
+          - pattern: $FILE->fputcsv($ROW, ...)
       - metavariable-regex:
-          metavariable: $K
-          regex: (comment|description|name|content|reason|title)
+          metavariable: $ROW
+          regex: '(?si)^(?!.*neutrali[sz]e\w*(?:\s*\(|[''"]))'
+
+  # Constat d'audit interne (GRC, 2026-12) : GLPI 11 applique la liste d'adresses autorisées de
+  # l'administrateur (GLPI_SERVERSIDE_URL_ALLOWLIST, Toolbox::isUrlSafe()) à ses webhooks, flux RSS
+  # et calendriers externes ; un connecteur de plugin qui ne la consulte pas la contourne. Portée :
+  # une classe (de sa déclaration à la suivante) ou, hors classe, le début du fichier.
+  - id: glpi-outgoing-http-without-url-allowlist
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Appel HTTP sortant (Guzzle, Glpi\Toolbox\HttpClient, cURL) dans une classe ou un fichier qui
+      n'appelle jamais Toolbox::isUrlSafe() : la liste d'adresses autorisées côté serveur
+      (GLPI_SERVERSIDE_URL_ALLOWLIST) est contournée. Refuser l'adresse, et chaque cible de
+      redirection, quand method_exists(\Toolbox::class, 'isUrlSafe') && !\Toolbox::isUrlSafe($url)
+      (GLPI 12 n'a plus cette méthode : son HttpClient applique sa propre politique), en plus de la
+      protection des réseaux privés, dans la même classe que l'appel.
+    paths:
+      exclude: ["/tests/**", "*Test.php"]
+    patterns:
+      - pattern-regex: '(?sm)(?:\A|^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w+)(?!(?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*?Toolbox::isUrlSafe\s*\()(?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*?(?P<CALL>Toolbox::getGuzzleClient\s*\(|Toolbox::callCurl\s*\(|\bcurl_init\s*\(|\bcurl_multi_init\s*\(|\bnew\s+\\?(?:GuzzleHttp\\)?Client\s*\(|\bnew\s+\\?(?:Glpi\\Toolbox\\)?HttpClient\s*\()'
+      - focus-metavariable: $CALL
 
   # --- Revue de sécurité de la marketplace, grcmanager 2.11.0 (parime/glpi-iso27001-management#280) ---
 
