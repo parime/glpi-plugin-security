@@ -5,6 +5,15 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Corrigé
+- Règle `glpi-outgoing-http-without-url-allowlist` (issue #68) : appels cherchés par motifs PHP
+  structurels, portée (classe ou début du fichier) inchangée. Un appel cité dans un commentaire ou un
+  docblock ne déclenche plus l'alerte, et un `Toolbox::isUrlSafe()` cité seulement en commentaire ne
+  rassure plus la classe. `new Client(` n'est plus retenu quand le fichier importe `Client` d'une
+  autre classe (`use ...\BitwardenPublicClient as Client;`) ; un alias de `GuzzleHttp\Client`
+  (`use GuzzleHttp\Client as Http;`) est désormais détecté. Cas ajoutés aux tests Semgrep et aux
+  fixtures secbad / secgood (`inc/connector.php`).
+
 ## v1.15.0
 
 ### Ajouté
