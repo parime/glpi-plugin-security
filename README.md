@@ -103,7 +103,10 @@ le cœur la consulte par `Toolbox::isUrlSafe()` pour ses webhooks, flux RSS et c
 Un connecteur de plugin doit faire de même. La règle signale un appel HTTP sortant
 (`Toolbox::getGuzzleClient(`, `new Client(` de Guzzle, `new HttpClient(` de GLPI 12, `curl_init(`,
 `Toolbox::callCurl(`) dans une classe (de sa déclaration à la suivante) ou, hors classe, un début de
-fichier qui n'appelle jamais `Toolbox::isUrlSafe(`. Correction attendue, dans la classe qui fait
+fichier qui n'appelle jamais `Toolbox::isUrlSafe(`. Les commentaires et docblocks ne comptent pas,
+ni pour signaler ni pour rassurer ; `new Client(` est retenu sauf si le fichier importe `Client`
+d'une autre classe (`use Autre\Client;`, `use X as Client;`), et un alias de `GuzzleHttp\Client`
+l'est aussi. Correction attendue, dans la classe qui fait
 l'appel, avant toute résolution DNS et en plus de la protection des réseaux privés (jamais à sa
 place), pour l'adresse et chaque cible de redirection (ou redirections refusées) :
 

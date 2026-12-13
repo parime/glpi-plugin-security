@@ -130,3 +130,69 @@ final class DemoConnectorWithAllowlist
         return (string) $client->request('GET', $url)->getBody() . get_class($glpi12);
     }
 }
+
+// Issue #68 : un appel cité dans un commentaire ou un docblock ne compte pas, ni pour signaler ni
+// pour rassurer ; un vrai appel qui suit un commentaire reste signalé.
+final class DemoCommentsWithoutAllowlist
+{
+    public function fetch(string $url): string
+    {
+        // Toolbox::isUrlSafe() cité en commentaire ne protège pas la classe.
+        /* curl_init( et Toolbox::getGuzzleClient( dans un commentaire : rien à signaler ici. */
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $multi = curl_multi_init();
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $raw = \Toolbox::callCurl($url);
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $guzzle = new \GuzzleHttp\Client(['base_uri' => $url]);
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $glpi12 = new HttpClient(self::class);
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $unknown = new Client(['base_uri' => $url]);
+
+        return $raw . get_class($guzzle) . get_class($glpi12) . get_class($unknown) . (string) $multi;
+    }
+}
+
+/**
+ * Enveloppe HTTP : en GLPI 11 (Toolbox::getGuzzleClient()), sinon curl_init() ; la phrase précède
+ * une classe sûre et ne doit pas être signalée.
+ */
+final class DemoDocblockWithAllowlist
+{
+    public function fetch(string $url): string
+    {
+        if (method_exists(\Toolbox::class, 'isUrlSafe') && !\Toolbox::isUrlSafe($url)) {
+            return '';
+        }
+        // ok: glpi-outgoing-http-without-url-allowlist
+        $client = \Toolbox::getGuzzleClient(['allow_redirects' => false]);
+
+        return (string) $client->request('GET', $url)->getBody();
+    }
+}
+
+use GuzzleHttp\Client as GuzzleAlias;
+
+final class DemoGuzzleAliasWithoutAllowlist
+{
+    public function fetch(string $url): string
+    {
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $client = new GuzzleAlias(['timeout' => 5]);
+
+        return (string) $client->request('GET', $url)->getBody();
+    }
+}
+
+use Vendor\Vault\UnAutreClient as Client;
+
+// Client désigne ici une autre classe, dont les appels passent par une enveloppe sûre.
+final class DemoOtherClientAlias
+{
+    public function vault(string $token): object
+    {
+        // ok: glpi-outgoing-http-without-url-allowlist
+        return new Client($token);
+    }
+}

@@ -51,17 +51,24 @@ jobs:
       - run: semgrep --test semgrep/ --metrics=off
       - name: Export CSV et appel HTTP (secbad signalé, secgood propre)
         run: |
-          # Fichier copié hors du dépôt et analysé depuis son dossier, comme dans un plugin : les règles
+          # Fichiers copiés hors du dépôt et analysés depuis leur dossier, comme dans un plugin : les règles
           # excluent tests/, et Semgrep ignore par défaut les dossiers tests/ de son projet.
           ko=0
           rules="$PWD/semgrep/glpi-plugin-security.yml"
-          scan() { d=$(mktemp -d); mkdir "$d/inc"; cp "tests/fixtures/$1/inc/export.php" "$d/inc/"; (cd "$d" && semgrep scan --config "$rules" --metrics=off --json inc/export.php); }
-          bad=$(scan secbad)
-          good=$(scan secgood)
+          scan() { d=$(mktemp -d); mkdir "$d/inc"; cp "tests/fixtures/$1/inc/$2" "$d/inc/"; (cd "$d" && semgrep scan --config "$rules" --metrics=off --json "inc/$2"); }
+          bad=$(scan secbad export.php)
+          good=$(scan secgood export.php)
           for id in glpi-csv-cell-not-neutralized glpi-outgoing-http-without-url-allowlist; do
             printf %s "$bad" | grep -q "$id" || { echo "::error::$id ne détecte plus le défaut de secbad/inc/export.php"; ko=1; }
             if printf %s "$good" | grep -q "$id"; then echo "::error::$id signale secgood/inc/export.php"; ko=1; fi
           done
+          # Issue #68 : « use GuzzleHttp\Client; » puis « new Client( » reste signalé ; un docblock qui
+          # cite l'appel et un alias « UnAutreClient as Client » ne le sont pas.
+          id=glpi-outgoing-http-without-url-allowlist
+          bad=$(scan secbad connector.php)
+          good=$(scan secgood connector.php)
+          printf %s "$bad" | grep -q "$id" || { echo "::error::$id ne détecte plus le défaut de secbad/inc/connector.php"; ko=1; }
+          if printf %s "$good" | grep -q "$id"; then echo "::error::$id signale secgood/inc/connector.php"; ko=1; fi
           exit $ko
 
   runtime-checks:
