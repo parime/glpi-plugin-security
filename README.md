@@ -69,13 +69,65 @@ protection.
 | `glpi-access-decision-from-global-right` | Accès décidé sur le seul droit global, sans l'entité de l'enregistrement |
 | `glpi-request-entity-without-access-check`, `glpi-request-entity-in-array` | `entities_id` lu dans la requête sans `Session::haveAccessToEntity()` |
 | `glpi-twig-raw-output` | `\|raw` sur une donnée non purifiée |
-| `glpi-csv-cell-from-user-input` | Injection de formule dans un export CSV |
+| `glpi-csv-cell-not-neutralized` | Ligne CSV écrite sans le neutraliseur de formules du plugin (voir ci-dessous) |
+| `glpi-outgoing-http-without-url-allowlist` | Appel HTTP sortant dans une classe qui ne consulte pas `Toolbox::isUrlSafe()` (liste d'adresses autorisées de GLPI 11) |
 | `glpi-generated-document-recursive` | Document généré créé récursif (lisible des sous-entités sans droit sur sa source) |
 | `glpi-notification-target-core-id` | Cible de notification du plugin < 1000 : confondue avec une cible du cœur |
 | `glpi-or-die` | `or die()` à l'installation |
 | `glpi-session-message-unescaped-input` | Saisie non échappée dans un message de session (affiché avec `\|raw`) |
 | `glpi-unconditional-vendor-autoload` | `vendor/autoload.php` chargé sans condition : erreur fatale sur chaque page sans `vendor/` |
 | `glpi-visibility-from-canviewitem-only` (avertissement) | `canViewItem()` seul pour décider d'afficher un élément |
+
+#### Exports CSV et appels HTTP sortants
+
+**`glpi-csv-cell-not-neutralized`** (bloquante). Toute ligne écrite par `fputcsv()` (ou
+`SplFileObject::fputcsv()`), en-têtes compris, passe par le neutraliseur du plugin, **appelé
+directement dans l'argument** : `fputcsv($fh, Csv::neutralizeRow($row), ';')`. La règle accepte
+toute fonction ou méthode dont le nom contient `neutralize` ou `neutralise` (appel, ou fonction de
+rappel `array_map([Csv::class, 'neutralizeCell'], $row)`) ; une ligne préparée dans une variable
+puis passée à `fputcsv()` est signalée. Le cœur de GLPI 11 n'offre pas de neutraliseur utilisable
+avec `fputcsv()` (`SpreadsheetValueBinder` ne sert qu'à PhpSpreadsheet) : chaque plugin a une seule
+classe d'aide, de contrat commun :
+
+- `neutralizeCell(mixed $value): string` : `null` donne `''`, un entier, un décimal ou un texte qui
+  n'est qu'un nombre signé (`-12.50`) reste tel quel, toute autre valeur qui commence par `=`, `+`,
+  `-`, `@`, une tabulation ou un retour chariot est préfixée d'une apostrophe (OWASP) ;
+- `neutralizeRow(array $row): array` : la même chose pour chaque cellule.
+
+Elle remplace `glpi-csv-cell-from-user-input` (avertissement limité à quelques clés). Les fichiers
+de `tests/` ne sont pas analysés.
+
+**`glpi-outgoing-http-without-url-allowlist`** (bloquante). Sous GLPI 11, l'administrateur limite
+les adresses que le serveur peut joindre (`GLPI_SERVERSIDE_URL_ALLOWLIST`, `config/local_define.php`) ;
+le cœur la consulte par `Toolbox::isUrlSafe()` pour ses webhooks, flux RSS et calendriers externes.
+Un connecteur de plugin doit faire de même. La règle signale un appel HTTP sortant
+(`Toolbox::getGuzzleClient(`, `new Client(` de Guzzle, `new HttpClient(` de GLPI 12, `curl_init(`,
+`Toolbox::callCurl(`) dans une classe (de sa déclaration à la suivante) ou, hors classe, un début de
+fichier qui n'appelle jamais `Toolbox::isUrlSafe(`. Correction attendue, dans la classe qui fait
+l'appel, avant toute résolution DNS et en plus de la protection des réseaux privés (jamais à sa
+place), pour l'adresse et chaque cible de redirection (ou redirections refusées) :
+
+```php
+// $checked : copie de $url reconstruite en protocole://hôte[/chemin][?requête], sans port ni
+// identifiants ; la requête part vers $url complète.
+if (method_exists(\Toolbox::class, 'isUrlSafe') && !\Toolbox::isUrlSafe($checked)) {
+    // refus, avec un message traduit qui nomme GLPI_SERVERSIDE_URL_ALLOWLIST
+}
+```
+
+Décision du mainteneur : la liste est respectée pour le protocole et l'hôte ; le port n'est pas
+contrôlé (la liste par défaut du cœur refuse tout port explicite), pour ne pas couper les connecteurs
+existants configurés sur un port (`:8443`, `:2376`, `:9443`). Modèle : `Compat\Http::isAllowedByGlpi()`
+et `withoutPortAndCredentials()` de
+[glpi-plugin-template](https://github.com/parime/glpi-plugin-template/blob/main/src/Compat/Http.php).
+
+GLPI 12 a retiré `Toolbox::isUrlSafe()` et la constante (remplacée par
+`GLPI_SERVERSIDE_URL_ALLOWED_PRIVATE_NETWORKS_CONTEXTS`, appliquée par `Glpi\Toolbox\HttpClient`) :
+l'appel reste donc conditionné à l'existence de la méthode.
+
+Auto-test : cas `ruleid:` / `ok:` dans `semgrep/glpi-plugin-security.php`, et
+`tests/fixtures/secbad/inc/export.php` (signalé) face à `tests/fixtures/secgood/inc/export.php`
+(propre).
 
 ### Traductions (`checks/check-translations.php`)
 

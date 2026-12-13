@@ -49,6 +49,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
       - run: semgrep --validate --config semgrep/ --metrics=off
       - run: semgrep --test semgrep/ --metrics=off
+      - name: Export CSV et appel HTTP (secbad signalé, secgood propre)
+        run: |
+          # Fichier copié hors du dépôt et analysé depuis son dossier, comme dans un plugin : les règles
+          # excluent tests/, et Semgrep ignore par défaut les dossiers tests/ de son projet.
+          ko=0
+          rules="$PWD/semgrep/glpi-plugin-security.yml"
+          scan() { d=$(mktemp -d); mkdir "$d/inc"; cp "tests/fixtures/$1/inc/export.php" "$d/inc/"; (cd "$d" && semgrep scan --config "$rules" --metrics=off --json inc/export.php); }
+          bad=$(scan secbad)
+          good=$(scan secgood)
+          for id in glpi-csv-cell-not-neutralized glpi-outgoing-http-without-url-allowlist; do
+            printf %s "$bad" | grep -q "$id" || { echo "::error::$id ne détecte plus le défaut de secbad/inc/export.php"; ko=1; }
+            if printf %s "$good" | grep -q "$id"; then echo "::error::$id signale secgood/inc/export.php"; ko=1; fi
+          done
+          exit $ko
 
   runtime-checks:
     name: Contrôles d'exécution (secbad échoue, secgood passe)
