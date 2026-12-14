@@ -15,7 +15,12 @@ DIR=$1
 [ -d "$DIR/locales" ] || exit 0
 ls "$DIR"/locales/*.po >/dev/null 2>&1 || exit 0
 # gettext (msgfmt, msgcat) sert aux deux chemins : build_locales.py l'appelle aussi (GRC, v1.10.0).
-command -v msgfmt >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gettext >/dev/null; }
+# apt-get update peut échouer sur un dépôt tiers du runner (packages.microsoft.com en 403 sur
+# Ubuntu 26.04) : les autres dépôts sont quand même rafraîchis, l'installation est tentée.
+command -v msgfmt >/dev/null || {
+  sudo apt-get update -qq || echo "::warning::apt-get update incomplet (dépôt tiers du runner), installation de gettext tentée"
+  sudo apt-get install -y -qq --no-install-recommends gettext >/dev/null
+}
 if [ -f "$DIR/tools/build_locales.py" ]; then
   (cd "$DIR" && python3 tools/build_locales.py) || { echo "::error::tools/build_locales.py a échoué"; exit 1; }
 fi

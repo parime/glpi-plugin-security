@@ -5,6 +5,13 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+## v1.15.1
+
+### Corrigé
+- `checks/compile-locales.sh` : un `apt-get update` en échec sur un dépôt tiers du runner
+  (packages.microsoft.com en 403 sur Ubuntu 26.04) ne bloque plus l'installation de gettext, donc
+  les tests d'intégration et le parcours des pages.
+
 ### Corrigé
 - Règle `glpi-outgoing-http-without-url-allowlist` (issue #68) : appels cherchés par motifs PHP
   structurels, portée (classe ou début du fichier) inchangée. Un appel cité dans un commentaire ou un
