@@ -1,0 +1,15 @@
+{
+    "_readme": [
+        "Fixture : lock avec un paquet de production, livré avec vendor/"
+    ],
+    "content-hash": "00000000000000000000000000000000",
+    "packages": [
+        {
+            "name": "acme/lib",
+            "version": "1.0.0",
+            "type": "library"
+        }
+    ],
+    "packages-dev": [],
+    "plugin-api-version": "2.6.0"
+}
