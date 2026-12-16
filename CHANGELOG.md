@@ -5,6 +5,12 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Corrigé
+- Règle `glpi-outgoing-http-without-url-allowlist` (issue #71) : `Toolbox::callCurl()` avec
+  `check_url_safeness` à `true` (5e argument littéral) n'est plus signalé. GLPI 11 y appelle
+  lui-même `Toolbox::isUrlSafe()` sur l'adresse et sur chaque cible de redirection (suivi des
+  redirections désactivé dans cURL). Une valeur `false` ou une variable reste signalée.
+
 ## v1.15.1
 
 ### Corrigé

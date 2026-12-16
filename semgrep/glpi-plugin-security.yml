@@ -109,7 +109,9 @@ rules:
       redirection, quand method_exists(\Toolbox::class, 'isUrlSafe') et que Toolbox::isUrlSafe()
       refuse la copie de l'adresse sans port ni identifiants (protocole et hôte contrôlés ; GLPI 12
       n'a plus cette méthode, son HttpClient applique sa propre politique), en plus de la
-      protection des réseaux privés, dans la même classe que l'appel.
+      protection des réseaux privés, dans la même classe que l'appel. Toolbox::callCurl() avec
+      check_url_safeness à true (5e argument) est conforme : GLPI contrôle l'adresse complète et
+      chaque redirection.
     paths:
       exclude: ["/tests/**", "*Test.php"]
     # Motifs PHP structurels : un appel cité dans un commentaire ou une chaîne ne compte pas (#68).
@@ -141,6 +143,10 @@ rules:
               # appels suivant l'import écartés.
               - pattern-not-regex: '(?smi)^[ \t]*use[ \t]+(?!\\?GuzzleHttp\\Client[ \t]*;)(?:[\w\\]*\\)?Client[ \t]*;.*'
               - pattern-not-regex: '(?smi)^[ \t]*use[ \t]+(?!\\?GuzzleHttp\\Client[ \t])[\w\\]+[ \t]+as[ \t]+Client[ \t]*;.*'
+      # Issue #71 : callCurl() avec check_url_safeness à true (5e argument littéral) : GLPI 11 appelle
+      # lui-même Toolbox::isUrlSafe() sur l'adresse complète et sur chaque cible de redirection.
+      - pattern-not: Toolbox::callCurl($URL, $OPTS, $MSG, $ERR, true, ...)
+      - pattern-not: \Toolbox::callCurl($URL, $OPTS, $MSG, $ERR, true, ...)
       # Portée sûre : une classe (de sa déclaration à la suivante) ou le début du fichier jusqu'à la
       # première classe, qui appelle Toolbox::isUrlSafe( sur une ligne de code (pas un commentaire).
       - pattern-not-regex: '(?sm)(?:\A|^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w+)(?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*?^(?![ \t]*(?:\*|//|#|/\*))(?:(?!//)[^\n])*?Toolbox::isUrlSafe\s*\((?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*'
