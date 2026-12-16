@@ -269,9 +269,12 @@ jobs:
           ref: ${{ inputs.security-ref }}
           path: .glpi-plugin-security
       # Ce que `git archive` produit, c'est-à-dire l'archive publiée : ni tests, ni CI, ni
-      # configuration d'analyse (export-ignore dans .gitattributes).
+      # configuration d'analyse, ni document ou script interne (export-ignore dans .gitattributes ;
+      # documents internes justifiables par « archive <entrée> : raison »).
       - name: Contenu de l'archive publiée
-        run: bash .glpi-plugin-security/checks/check-archive.sh .
+        env:
+          EXCEPTIONS: ${{ inputs.exceptions-file }}
+        run: bash .glpi-plugin-security/checks/check-archive.sh . "$EXCEPTIONS"
 
   workflows:
     name: Workflows GitHub Actions valides

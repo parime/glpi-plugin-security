@@ -1,0 +1,15 @@
+{
+    "_readme": [
+        "Fixture : lock sans paquet de production, seulement des dépendances de dev"
+    ],
+    "content-hash": "00000000000000000000000000000000",
+    "packages": [],
+    "packages-dev": [
+        {
+            "name": "acme/dev-tool",
+            "version": "1.0.0",
+            "type": "library"
+        }
+    ],
+    "plugin-api-version": "2.6.0"
+}

@@ -240,6 +240,25 @@ de CI ou d'analyse à la racine du dépôt : `tests/`, `.github/`, `.semgrep/`, 
 `.yamllint*`, `.gitignore`, `.gitattributes`, `.glpi-security-exceptions`, `docker-compose*`,
 `package.json`, `sonar-project.properties`… Un fichier en trop s'exclut avec `export-ignore` dans `.gitattributes`.
 
+Il échoue aussi sur les documents et scripts internes, sans utilité pour qui installe le plugin :
+`CHARTE.md` (charte de contribution), `tools/` (scripts de développement), les brouillons sous
+`docs/` (`docs/*announcement*`, `docs/*annonce*`, `docs/design/`, `docs/drafts/`, `docs/notes/`,
+`docs/adr/`, `docs/specs/`, `docs/wip/`…) et un `composer.lock` dont la section `packages` est vide
+(il ne décrit alors que des dépendances de dev). Restent livrés : README*, CHANGELOG.md, LICENSE,
+NOTICE, CITATION.cff, SECURITY.md, AGENTS.md, ARCHITECTURE.md, INSTALLATION.md, USER_GUIDE.md,
+TROUBLESHOOTING.md, le reste de `docs/` (`docs/TUTORIAL.md`, captures d'écran, guides), `update.sh`,
+`vendor/` et un `composer.lock` qui liste des paquets de production. Le message donne les lignes à
+ajouter dans `.gitattributes` (`/tools export-ignore`…). Un document interne publié volontairement
+se justifie dans le fichier d'exceptions, avec l'entrée affichée :
+
+```
+archive docs/design/ : notes de conception publiées pour les intégrateurs
+```
+
+L'outillage de test, de CI ou d'analyse ne s'exceptionne pas.
+
+Lancement local, depuis le dossier du plugin : `bash <glpi-plugin-security>/checks/check-archive.sh . [fichier d'exceptions]`
+
 ### Workflows GitHub Actions (`checks/check-workflows.sh`)
 
 Chaque fichier de `.github/workflows/` doit être un YAML valide à la syntaxe GitHub Actions correcte

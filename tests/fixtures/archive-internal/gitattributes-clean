@@ -1,0 +1,7 @@
+/.gitattributes export-ignore
+/.glpi-security-exceptions export-ignore
+/composer.lock export-ignore
+/CHARTE.md export-ignore
+/tools export-ignore
+/docs/forum-announcement.md export-ignore
+/docs/design export-ignore

@@ -1,0 +1,3 @@
+<?php
+
+// Dépendance de production.

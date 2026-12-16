@@ -1,0 +1,6 @@
+{
+    "name": "parime/archiveinternal",
+    "require": {
+        "acme/lib": "^1.0"
+    }
+}

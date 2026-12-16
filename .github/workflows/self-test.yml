@@ -288,6 +288,62 @@ jobs:
           git -C "$d" init -q && git -C "$d" add -A
           git -C "$d" -c user.name=ci -c user.email=ci@example.org commit -qm fixture
           bash checks/check-archive.sh "$d"
+      # Documents et scripts internes : charte, tools/, brouillons de docs/, composer.lock sans
+      # paquet de production. La documentation livrée (README*, CHANGELOG.md, docs/TUTORIAL.md,
+      # update.sh, vendor/…) ne doit jamais être signalée.
+      - name: documents internes sans export-ignore, doit échouer
+        run: |
+          d=$(mktemp -d); cp -r tests/fixtures/archive-internal/. "$d"; rm "$d/gitattributes-clean" "$d/composer.lock-prod"
+          mv "$d/composer.lock-dev-only" "$d/composer.lock"
+          git -C "$d" init -q && git -C "$d" add -A
+          git -C "$d" -c user.name=ci -c user.email=ci@example.org commit -qm fixture
+          if out=$(bash checks/check-archive.sh "$d"); then
+            echo "$out"; echo "::error::le contrôle de l'archive ne détecte pas les documents internes"; exit 1
+          fi
+          echo "$out"; ko=0
+          for e in 'CHARTE\.md' 'tools/' 'docs/forum-announcement\.md' 'docs/design/' 'composer\.lock (section packages vide.*'; do
+            grep -qx "  $e" <<< "$out" || { echo "::error::« $e » non signalé"; ko=1; }
+          done
+          for l in /CHARTE.md /tools /docs/forum-announcement.md /docs/design /composer.lock; do
+            grep -qxF "  $l export-ignore" <<< "$out" || { echo "::error::ligne « $l export-ignore » non proposée"; ko=1; }
+          done
+          for f in README.md README.en.md CHANGELOG.md LICENSE NOTICE CITATION.cff SECURITY.md AGENTS.md ARCHITECTURE.md INSTALLATION.md USER_GUIDE.md TROUBLESHOOTING.md docs/ docs/TUTORIAL.md docs/ROLES.md docs/screenshots/ update.sh vendor/ composer.json setup.php; do
+            ! grep -qE "^  /?${f%/}/?( |$)" <<< "$out" || { echo "::error::fichier livré « $f » signalé à tort"; ko=1; }
+          done
+          exit $ko
+      - name: documents internes avec export-ignore, doit passer
+        run: |
+          d=$(mktemp -d); cp -r tests/fixtures/archive-internal/. "$d"; mv "$d/gitattributes-clean" "$d/.gitattributes"
+          rm "$d/composer.lock-prod"; mv "$d/composer.lock-dev-only" "$d/composer.lock"
+          git -C "$d" init -q && git -C "$d" add -A
+          git -C "$d" -c user.name=ci -c user.email=ci@example.org commit -qm fixture
+          bash checks/check-archive.sh "$d"
+      - name: composer.lock avec des paquets de production, doit passer
+        run: |
+          d=$(mktemp -d); cp -r tests/fixtures/archive-internal/. "$d"; mv "$d/gitattributes-clean" "$d/.gitattributes"
+          sed -i '\#^/composer\.lock #d' "$d/.gitattributes"
+          rm "$d/composer.lock-dev-only"; mv "$d/composer.lock-prod" "$d/composer.lock"
+          git -C "$d" init -q && git -C "$d" add -A
+          git -C "$d" -c user.name=ci -c user.email=ci@example.org commit -qm fixture
+          out=$(bash checks/check-archive.sh "$d"); echo "$out"
+      - name: documents internes justifiés par des exceptions, doit passer (sans raison, échoue)
+        run: |
+          d=$(mktemp -d); cp -r tests/fixtures/archive-internal/. "$d"
+          printf '/.gitattributes export-ignore\n/.glpi-security-exceptions export-ignore\n/.glpi-security-exceptions.d export-ignore\n' > "$d/.gitattributes"
+          rm "$d/gitattributes-clean" "$d/composer.lock-prod"; mv "$d/composer.lock-dev-only" "$d/composer.lock"
+          printf 'archive CHARTE.md : charte publique des contributeurs\narchive tools/ : scripts utiles aux administrateurs\narchive composer.lock : lock publié pour la traçabilité\n' > "$d/.glpi-security-exceptions"
+          mkdir "$d/.glpi-security-exceptions.d"
+          printf 'archive docs/forum-announcement.md : annonce publique\narchive docs/design/ : conception publiée\n' > "$d/.glpi-security-exceptions.d/docs"
+          git -C "$d" init -q && git -C "$d" add -A
+          git -C "$d" -c user.name=ci -c user.email=ci@example.org commit -qm fixture
+          out=$(bash checks/check-archive.sh "$d"); echo "$out"
+          [ "$(grep -c '^Exception justifiée : ' <<< "$out")" = 5 ] || { echo "::error::5 exceptions attendues"; exit 1; }
+          # Une exception ne couvre que l'entrée nommée, et doit dire pourquoi.
+          printf 'archive tools/\n' > "$d/.glpi-security-exceptions.d/docs"
+          git -C "$d" add -A && git -C "$d" -c user.name=ci -c user.email=ci@example.org commit -qm sans-raison
+          if bash checks/check-archive.sh "$d"; then
+            echo "::error::une exception sans raison ou une entrée non justifiée doit échouer"; exit 1
+          fi
 
   workflows:
     name: Contrôle des workflows (secbad échoue, secgood passe)

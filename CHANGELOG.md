@@ -5,6 +5,18 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Corrigé
+- `checks/check-archive.sh` : l'archive publiée ne contient plus de documents ou scripts internes
+  passés inaperçus jusqu'ici : `composer.lock` dont la section `packages` est vide (seulement des
+  dépendances de dev ; un lock avec des paquets de production reste livré), `CHARTE.md`, `tools/`,
+  brouillons sous `docs/` (`docs/forum-announcement.md`, `docs/design/`, `docs/drafts/`…). Le
+  message donne les lignes `export-ignore` à ajouter dans `.gitattributes`. Ces cas
+  s'exceptionnent par `archive <entrée> : raison` dans `.glpi-security-exceptions` (entrée
+  `exceptions-file` désormais transmise au job « Archive de release sans fichier de
+  développement »). La documentation livrée (README*, CHANGELOG.md, `docs/TUTORIAL.md`,
+  `update.sh`, `vendor/`…) n'est pas touchée. Cas qui échouent et qui passent dans l'auto-test
+  (`tests/fixtures/archive-internal`).
+
 ## v1.15.2
 
 ### Corrigé
