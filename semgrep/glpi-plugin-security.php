@@ -196,3 +196,24 @@ final class DemoOtherClientAlias
         return new Client($token);
     }
 }
+
+// Issue #71 : Toolbox::callCurl() avec check_url_safeness à true (5e argument littéral) : GLPI 11
+// appelle lui-même Toolbox::isUrlSafe() sur l'adresse et sur chaque cible de redirection.
+final class DemoCallCurlCheckedByGlpi
+{
+    public function fetch(string $url, bool $check): string
+    {
+        $msg = '';
+        $err = '';
+        // ok: glpi-outgoing-http-without-url-allowlist
+        $checked = \Toolbox::callCurl($url, [], $msg, $err, true);
+        // ok: glpi-outgoing-http-without-url-allowlist
+        $checkedShort = Toolbox::callCurl($url, [], $msg, $err, true, $info);
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $unchecked = \Toolbox::callCurl($url, [], $msg, $err, false);
+        // ruleid: glpi-outgoing-http-without-url-allowlist
+        $variable = \Toolbox::callCurl($url, [], $msg, $err, $check);
+
+        return $checked . $checkedShort . $unchecked . $variable;
+    }
+}
