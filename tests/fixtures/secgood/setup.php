@@ -37,4 +37,7 @@ function plugin_init_secgood(): void
     $PLUGIN_HOOKS['menu_toadd']['secgood'] = ['tools' => [PluginSecgoodThing::class]];
     // Réglages dans la page de configuration (Configuration > Plugins), sans exploitation (issue #22).
     $PLUGIN_HOOKS['config_page']['secgood'] = 'front/config.php';
+    // Secrets chiffrés par GLPIKey : rechiffrés par « php bin/console security:change_key ».
+    $PLUGIN_HOOKS[\Glpi\Plugin\Hooks::SECURED_FIELDS]['secgood'] = ['glpi_plugin_secgood_connections.api_key'];
+    $PLUGIN_HOOKS[\Glpi\Plugin\Hooks::SECURED_CONFIGS]['secgood'] = ['token'];
 }

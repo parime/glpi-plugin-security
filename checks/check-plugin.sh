@@ -2,14 +2,15 @@
 # Contrôle un plugin dans le GLPI démarré par start-glpi.sh : installation, onglets sans droit,
 # droits du plugin attribuables depuis les profils,
 # cibles de notification, entrées de menu (une seule au plus), jeu de données facultatif,
+# secrets chiffrés déclarés (SECURED_FIELDS, SECURED_CONFIGS),
 # désinstallation, restes dans le cœur.
 #
 # Usage : check-plugin.sh <dossier du plugin> <clé du plugin> [fichier d'exceptions] [commande de jeu de données]
 #   La commande de jeu de données s'exécute dans le conteneur (dossier de GLPI, utilisateur www-data)
 #   avant la désinstallation, pour que le contrôle des restes porte sur de vraies données.
 #
-# Sortie : une ligne « RESULT tabs=<0|1> rights=<0|1> notifications=<0|1> leftovers=<0|1> menus=<0|1> », code 1 si un
-# contrôle échoue.
+# Sortie : une ligne « RESULT tabs=<0|1> rights=<0|1> notifications=<0|1> leftovers=<0|1> menus=<0|1>
+# secured=<0|1> », code 1 si un contrôle échoue.
 set -uo pipefail
 DIR=$1 KEY=$2 EXCEPTIONS=${3:-} SEED=${4:-}
 C=${GLPI_CONTAINER:-glpisec}
@@ -47,6 +48,8 @@ if [ -n "$SEED" ]; then
   docker exec -u www-data "$C" sh -c "cd /var/www/glpi && $SEED" \
     || { echo "::error::la commande de jeu de données a échoué : contrôle des restes annulé"; exit 1; }
 fi
+# Secrets chiffrés par GLPIKey déclarés à GLPI (security:change_key), après le jeu de données.
+run secured; SECURED=$?
 docker exec -u www-data "$C" sh -c "cd /var/www/glpi && php bin/console plugin:deactivate $KEY -n && php bin/console plugin:uninstall $KEY -n" \
   || { echo "::error::désinstallation impossible"; exit 1; }
 run leftovers; LEFT=$?
@@ -56,5 +59,6 @@ RIGHTS=$([ $RIGHTS -eq 0 ] && echo 0 || echo 1)
 NOTIF=$([ $NOTIF -eq 0 ] && echo 0 || echo 1)
 LEFT=$([ $LEFT -eq 0 ] && echo 0 || echo 1)
 MENUS=$([ $MENUS -eq 0 ] && echo 0 || echo 1)
-echo "RESULT tabs=$TABS rights=$RIGHTS notifications=$NOTIF leftovers=$LEFT menus=$MENUS"
-[ "$TABS$RIGHTS$NOTIF$LEFT$MENUS" = "00000" ]
+SECURED=$([ $SECURED -eq 0 ] && echo 0 || echo 1)
+echo "RESULT tabs=$TABS rights=$RIGHTS notifications=$NOTIF leftovers=$LEFT menus=$MENUS secured=$SECURED"
+[ "$TABS$RIGHTS$NOTIF$LEFT$MENUS$SECURED" = "000000" ]

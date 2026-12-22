@@ -38,4 +38,6 @@ function plugin_init_secbad(): void
         'config' => [PluginSecbadThing::class],
     ];
     $PLUGIN_HOOKS['config_page']['secbad'] = 'front/config.php';
+    // Colonne déclarée avec une faute de frappe (api_key) : GLPI ne rechiffre rien.
+    $PLUGIN_HOOKS[\Glpi\Plugin\Hooks::SECURED_FIELDS]['secbad'] = ['glpi_plugin_secbad_connections.apikey'];
 }

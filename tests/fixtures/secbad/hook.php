@@ -15,6 +15,14 @@ function plugin_secbad_install(): bool
     }
     // Donnée du plugin dans une table du cœur (comme un suivi ou une note sur ses objets).
     $DB->insert('glpi_notepads', ['itemtype' => 'PluginSecbadThing', 'items_id' => 1, 'content' => 'note']);
+    // Secrets chiffrés par GLPIKey sans déclaration valide (contrôle « secured ») : colonne et
+    // configuration absentes de Hooks::SECURED_FIELDS et Hooks::SECURED_CONFIGS, appel non littéral.
+    if (!$DB->tableExists('glpi_plugin_secbad_connections')) {
+        $DB->doQuery('CREATE TABLE glpi_plugin_secbad_connections (id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY, api_key text)');
+    }
+    $DB->insert('glpi_plugin_secbad_connections', ['api_key' => (new GLPIKey())->encrypt('valeur-de-test')]);
+    Config::setConfigurationValues('plugin:secbad', ['token' => (new GLPIKey())->encrypt('valeur-de-test')]);
+    plugin_secbad_seal('valeur-de-test');
 
     return true;
 }
@@ -25,7 +33,13 @@ function plugin_secbad_uninstall(): bool
 
     $migration = new Migration(PLUGIN_SECBAD_VERSION);
     $migration->dropTable("glpi_plugin_secbad_things");
+    $migration->dropTable("glpi_plugin_secbad_connections");
     $migration->executeMigration();
 
     return true;
+}
+
+function plugin_secbad_seal(string $value): string
+{
+    return (new GLPIKey())->encrypt($value);
 }
