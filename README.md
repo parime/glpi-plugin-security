@@ -353,6 +353,21 @@ Le plugin est installé dans le GLPI officiel (11.0.11 par défaut), puis :
   de menu propre compté comme une seule entrée (charte, section 9).
   Une entrée justifiée dans un secteur natif (par exemple un objet ITIL placé dans Assistance) se
   déclare par `menus-entree-native <secteur> > <classe> : <justification>` et n'est plus comptée.
+- **Secrets chiffrés déclarés** (`secured`) : un secret chiffré par `GLPIKey::encrypt()` n'est
+  rechiffré par `php bin/console security:change_key` que si sa colonne figure dans
+  `GLPIKey::getFields()` (hook `$PLUGIN_HOOKS[Hooks::SECURED_FIELDS]['<clé>'] = ['<table>.<colonne>']`)
+  ou sa clé de configuration (contexte `plugin:<clé>`) dans `GLPIKey::getConfigs()` (hook
+  `Hooks::SECURED_CONFIGS`). Sinon il devient illisible après un changement de clé. Après le jeu de
+  données facultatif, le contrôle signale :
+  - `secured-field <table>.<colonne>` : une valeur des tables du plugin se déchiffre avec la clé de
+    l'instance (chiffrement authentifié, aucun faux positif) mais la colonne n'est pas déclarée ;
+  - `secured-config plugin:<clé>.<nom>` : idem pour une configuration du plugin ;
+  - `secured-field-unknown <table>.<colonne>` : colonne déclarée absente de la base (faute de frappe) ;
+  - `secured-encrypt <fichier>:<clé>` : appel `->encrypt(` du code (commentaires ignorés) affecté à
+    une clé littérale (`$input['password'] = …->encrypt(` ou `'password' => …->encrypt(`) qui n'est
+    ni une colonne déclarée ni une clé de configuration déclarée ; `secured-encrypt <fichier>` :
+    appel à clé non littérale alors que le plugin ne déclare aucune colonne existante ni clé de
+    configuration. Ce volet statique couvre les secrets que le jeu de données ne remplit pas.
 
 ### Mise à jour depuis la version publiée (`checks/check-upgrade.sh`, GLPI 11 et 12)
 

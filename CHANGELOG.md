@@ -5,6 +5,20 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Ajouté
+- Contrôle `secured` dans un vrai GLPI (`checks/glpi-runtime-checks.php`, appelé par
+  `checks/check-plugin.sh` après le jeu de données, job « Contrôles dans un vrai GLPI ») : un secret
+  chiffré par `GLPIKey::encrypt()` doit être déclaré à GLPI (`Hooks::SECURED_FIELDS` pour une
+  colonne, `Hooks::SECURED_CONFIGS` pour une clé de configuration `plugin:<clé>`), sinon
+  `php bin/console security:change_key` ne le rechiffre pas et il devient illisible après un
+  changement de clé. Signalés : valeur des tables ou des configurations du plugin déchiffrable par la
+  clé de l'instance mais non déclarée (`secured-field`, `secured-config`), colonne déclarée
+  inexistante (`secured-field-unknown`), appel `->encrypt(` du code dont la clé littérale n'est pas
+  déclarée ou, à clé non littérale, dans un plugin qui ne déclare rien (`secured-encrypt`).
+  Exceptions justifiées dans `.glpi-security-exceptions` comme les autres contrôles. Cas qui
+  échouent (secbad) et qui passent (secgood) dans l'auto-test. La ligne `RESULT` de
+  `check-plugin.sh` gagne `secured=<0|1>`.
+
 ### Corrigé
 - `checks/check-archive.sh` : l'archive publiée ne contient plus de documents ou scripts internes
   passés inaperçus jusqu'ici : `composer.lock` dont la section `packages` est vide (seulement des

@@ -5,7 +5,7 @@
  *
  * Usage (dans le conteneur GLPI, utilisateur www-data, plugin installé et activé sauf pour
  * « leftovers ») :
- *   php glpi-runtime-checks.php <clé du plugin> <tabs|rights|notifications|leftovers|menus> [fichier d'exceptions]
+ *   php glpi-runtime-checks.php <clé du plugin> <tabs|rights|notifications|leftovers|menus|secured> [fichier d'exceptions]
  *
  * - tabs : chaque onglet que le plugin ajoute à un objet du cœur est demandé comme le fait
  *   ajax/common.tabs.php (qui ne consulte jamais getTabNameForItem()), par un profil qui a tous les
@@ -21,6 +21,11 @@
  *   menu_toadd). Charte commune : une seule entrée de menu d'usage au plus, les réglages dans la
  *   page de configuration du plugin (Configuration > Plugins). Exceptions justifiées :
  *   « menus-secteur-metier » et « menus-entree-native <secteur> > <classe> ».
+ * - secured : secrets chiffrés par GLPIKey déclarés à GLPI (Hooks::SECURED_FIELDS,
+ *   Hooks::SECURED_CONFIGS), sinon « security:change_key » ne les rechiffre pas et ils deviennent
+ *   illisibles. Valeurs déchiffrables par la clé de l'instance dans les tables du plugin et ses
+ *   configurations (après le jeu de données), colonnes déclarées existantes, et appels
+ *   GLPIKey::encrypt() du code dont la clé littérale doit être déclarée.
  *
  * Fichier d'exceptions : une ligne par exception justifiée, « <contrôle> <identifiant> : <raison> »,
  * l'identifiant étant celui qu'affiche le contrôle en échec. Lignes vides et « # » ignorées.
@@ -32,8 +37,8 @@
 declare(strict_types=1);
 
 [$script, $key, $mode, $exceptionsFile] = $argv + [null, '', '', ''];
-if ($key === '' || !in_array($mode, ['tabs', 'rights', 'notifications', 'leftovers', 'menus'], true)) {
-    fwrite(STDERR, "Usage : php {$script} <clé du plugin> <tabs|rights|notifications|leftovers|menus> [exceptions]\n");
+if ($key === '' || !in_array($mode, ['tabs', 'rights', 'notifications', 'leftovers', 'menus', 'secured'], true)) {
+    fwrite(STDERR, "Usage : php {$script} <clé du plugin> <tabs|rights|notifications|leftovers|menus|secured> [exceptions]\n");
     exit(2);
 }
 
@@ -342,6 +347,190 @@ if ($mode === 'leftovers') {
     }
     echo count($checks) . " colonne(s) des tables du cœur contrôlée(s) après désinstallation.\n";
 }
+
+if ($mode === 'secured') {
+    global $DB, $PLUGIN_HOOKS;
+    // Secrets chiffrés par GLPIKey : seules les colonnes de GLPIKey::getFields() et les clés de
+    // GLPIKey::getConfigs() sont rechiffrées par « php bin/console security:change_key ». Un secret
+    // chiffré mais non déclaré (Hooks::SECURED_FIELDS, Hooks::SECURED_CONFIGS) devient illisible
+    // après un changement de clé.
+    $glpikey = new GLPIKey();
+    $securedFields = $glpikey->getFields();
+    $securedConfigs = $glpikey->getConfigs();
+    $declaredFields = array_values((array) ($PLUGIN_HOOKS[\Glpi\Plugin\Hooks::SECURED_FIELDS][$key] ?? []));
+    $declaredConfigs = array_values((array) ($PLUGIN_HOOKS[\Glpi\Plugin\Hooks::SECURED_CONFIGS][$key] ?? []));
+
+    // 1. Colonnes déclarées qui n'existent pas : faute de frappe, rien n'est rechiffré.
+    $validColumns = [];
+    foreach ($declaredFields as $field) {
+        [$table, $column] = explode('.', (string) $field, 2) + [1 => ''];
+        if ($column !== '' && $DB->tableExists($table) && $DB->fieldExists($table, $column)) {
+            $validColumns[] = $column;
+            echo "OK  secured-field-declared {$field}\n";
+            continue;
+        }
+        $report(
+            'secured-field-unknown',
+            (string) $field,
+            'colonne déclarée dans Hooks::SECURED_FIELDS absente de la base après installation : '
+                . 'GLPI ne rechiffre rien (forme attendue « <table>.<colonne> »)'
+        );
+    }
+
+    // 2. Valeurs réellement chiffrées par GLPIKey (installation et jeu de données) : déchiffrables
+    // par la clé de l'instance, donc chiffrées par elle (chiffrement authentifié, aucun faux positif).
+    $sodiumKey = $glpikey->get();
+    $isEncrypted = static function (string $value) use ($sodiumKey): bool {
+        $raw = base64_decode($value, true);
+        $min = SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES + SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES;
+        if ($sodiumKey === null || $raw === false || strlen($raw) < $min) {
+            return false;
+        }
+        $nonce = substr($raw, 0, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+        $cipher = substr($raw, SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES);
+        try {
+            return sodium_crypto_aead_xchacha20poly1305_ietf_decrypt($cipher, $nonce, $nonce, $sodiumKey) !== false;
+        } catch (SodiumException) {
+            return false;
+        }
+    };
+    $minLength = (int) ceil((SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_NPUBBYTES
+        + SODIUM_CRYPTO_AEAD_XCHACHA20POLY1305_IETF_ABYTES) / 3) * 4;
+    $columns = $DB->request([
+        'SELECT' => ['TABLE_NAME', 'COLUMN_NAME'],
+        'FROM'   => 'information_schema.COLUMNS',
+        'WHERE'  => [
+            'TABLE_SCHEMA' => $DB->dbdefault,
+            'TABLE_NAME'   => ['LIKE', 'glpi\_plugin\_' . addcslashes(strtolower($key), '_%') . '\_%'],
+            'DATA_TYPE'    => ['char', 'varchar', 'tinytext', 'text', 'mediumtext', 'longtext'],
+        ],
+    ]);
+    $scanned = 0;
+    foreach ($columns as $column) {
+        $field = $column['TABLE_NAME'] . '.' . $column['COLUMN_NAME'];
+        $scanned++;
+        $result = $DB->doQuery(sprintf(
+            'SELECT %1$s FROM %2$s WHERE %1$s IS NOT NULL AND CHAR_LENGTH(%1$s) >= %3$d LIMIT 200',
+            $DB->quoteName($column['COLUMN_NAME']),
+            $DB->quoteName($column['TABLE_NAME']),
+            $minLength
+        ));
+        $found = false;
+        while (!$found && ($row = $result->fetch_row())) {
+            $found = $isEncrypted((string) $row[0]);
+        }
+        if (!$found) {
+            continue;
+        }
+        if (in_array($field, $securedFields, true)) {
+            echo "OK  secured-field {$field} (valeur chiffrée, colonne déclarée)\n";
+            continue;
+        }
+        $report(
+            'secured-field',
+            $field,
+            'valeur chiffrée par GLPIKey dans une colonne absente de GLPIKey::getFields() : '
+                . 'security:change_key ne la rechiffre pas et le secret devient illisible. Déclarer '
+                . "\$PLUGIN_HOOKS[Hooks::SECURED_FIELDS]['{$key}'][] = '{$field}' dans setup.php"
+        );
+    }
+    $configs = 0;
+    foreach ($DB->request([
+        'SELECT' => ['context', 'name', 'value'],
+        'FROM'   => 'glpi_configs',
+        'WHERE'  => ['context' => ['LIKE', 'plugin:' . addcslashes($key, '_%') . '%']],
+    ]) as $row) {
+        $configs++;
+        if (!$isEncrypted((string) $row['value'])) {
+            continue;
+        }
+        $id = $row['context'] . '.' . $row['name'];
+        if (in_array($row['name'], (array) ($securedConfigs[$row['context']] ?? []), true)) {
+            echo "OK  secured-config {$id} (valeur chiffrée, clé déclarée)\n";
+            continue;
+        }
+        $report(
+            'secured-config',
+            $id,
+            'valeur chiffrée par GLPIKey dans une configuration absente de GLPIKey::getConfigs() : '
+                . 'security:change_key ne la rechiffre pas. Déclarer la clé dans '
+                . "\$PLUGIN_HOOKS[Hooks::SECURED_CONFIGS]['{$key}'] (contexte « plugin:{$key} » seulement)"
+        );
+    }
+
+    // 3. Appels GLPIKey::encrypt() du code (le jeu de données ne remplit pas toujours les secrets).
+    // Clé littérale (« ['colonne'] = …->encrypt( » ou « 'colonne' => …->encrypt( ») : elle doit
+    // être une colonne déclarée ou une clé de configuration déclarée. Clé non littérale : le plugin
+    // doit au moins déclarer une colonne existante ou une clé de configuration.
+    $dir = GLPI_ROOT . '/plugins/' . $key;
+    $files = [];
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+    foreach ($iterator as $file) {
+        $relative = substr($file->getPathname(), strlen($dir) + 1);
+        if ($file->isFile() && $file->getExtension() === 'php'
+            && preg_match('#^(vendor|node_modules|tests?|lib)/#', str_replace('\\', '/', $relative)) !== 1) {
+            $files[$relative] = $file->getPathname();
+        }
+    }
+    ksort($files);
+    $calls = 0;
+    $reportedFiles = [];
+    $allowed = array_merge($validColumns, array_map('strval', $declaredConfigs));
+    foreach ($files as $relative => $path) {
+        $source = (string) file_get_contents($path);
+        if (stripos($source, 'GLPIKey') === false) {
+            continue;
+        }
+        $code = '';
+        foreach (token_get_all($source) as $token) {
+            if (is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) {
+                continue;
+            }
+            $code .= is_array($token) ? $token[1] : $token;
+        }
+        if (preg_match_all('/->\s*encrypt\s*\(/', $code, $matches, PREG_OFFSET_CAPTURE) === 0) {
+            continue;
+        }
+        foreach ($matches[0] as [, $offset]) {
+            $calls++;
+            $before = substr($code, 0, $offset);
+            $start = max(strrpos($before, ';') ?: 0, strrpos($before, '{') ?: 0, strrpos($before, '}') ?: 0);
+            $statement = substr($before, $start);
+            $literal = preg_match_all(
+                '/\[\s*([\'"])(\w+)\1\s*\]\s*=(?![=>])|([\'"])(\w+)\3\s*=>/',
+                $statement,
+                $keys,
+                PREG_SET_ORDER
+            ) > 0 ? end($keys) : null;
+            $name = $literal === null ? '' : (($literal[2] ?? '') !== '' ? $literal[2] : (string) $literal[4]);
+            if ($name !== '') {
+                if (in_array($name, $allowed, true)) {
+                    echo "OK  secured-encrypt {$relative}:{$name}\n";
+                    continue;
+                }
+                $report(
+                    'secured-encrypt',
+                    "{$relative}:{$name}",
+                    "« {$name} » chiffré par GLPIKey::encrypt() mais absent des colonnes déclarées "
+                        . '(Hooks::SECURED_FIELDS) et des clés de configuration déclarées (Hooks::SECURED_CONFIGS)'
+                );
+                continue;
+            }
+            if ($allowed === [] && !isset($reportedFiles[$relative])) {
+                $reportedFiles[$relative] = true;
+                $report(
+                    'secured-encrypt',
+                    $relative,
+                    'GLPIKey::encrypt() appelé alors que le plugin ne déclare aucune colonne existante '
+                        . '(Hooks::SECURED_FIELDS) ni aucune clé de configuration (Hooks::SECURED_CONFIGS)'
+                );
+            }
+        }
+    }
+    echo "{$scanned} colonne(s) des tables du plugin, {$configs} configuration(s) et {$calls} appel(s) "
+        . "à GLPIKey::encrypt() contrôlé(s).\n";
+}
+
 
 if ($mode === 'menus') {
     global $PLUGIN_HOOKS;
