@@ -5,6 +5,8 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+## v1.15.3
+
 ### Ajouté
 - Contrôle `secured` dans un vrai GLPI (`checks/glpi-runtime-checks.php`, appelé par
   `checks/check-plugin.sh` après le jeu de données, job « Contrôles dans un vrai GLPI ») : un secret
