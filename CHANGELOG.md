@@ -5,6 +5,8 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+## v1.15.4
+
 ### Corrigé
 - `checks/check-archive.sh` : les consignes destinées aux assistants de code sont des fichiers de
   développement et ne sont plus livrées dans l'archive publiée : `AGENTS.md` et `CLAUDE.md` (quelle
