@@ -5,3 +5,6 @@
 /tools export-ignore
 /docs/forum-announcement.md export-ignore
 /docs/design export-ignore
+/AGENTS.md export-ignore
+/claude.md export-ignore
+/.cursorrules export-ignore

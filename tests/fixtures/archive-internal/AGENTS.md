@@ -1,1 +1,3 @@
-Document livré aux utilisateurs (AGENTS.md).
+# AGENTS.md
+
+Consignes destinées aux assistants de code (fichier de développement).
