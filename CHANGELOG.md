@@ -5,6 +5,15 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Corrigé
+- `checks/check-archive.sh` : les consignes destinées aux assistants de code sont des fichiers de
+  développement et ne sont plus livrées dans l'archive publiée : `AGENTS.md` et `CLAUDE.md` (quelle
+  que soit leur casse), `.cursorrules`, `.claude/` et `.cursor/` (`.github/copilot-instructions.md`
+  l'était déjà avec `.github/`). Refusés comme le reste de l'outillage, sans exception possible ;
+  le message donne la ligne `/AGENTS.md export-ignore` à ajouter dans `.gitattributes`. Le fichier
+  reste exigé dans le dépôt par le contrôle de la charte. Cas couverts par l'auto-test (fixture
+  `archive-internal`).
+
 ## v1.15.3
 
 ### Ajouté

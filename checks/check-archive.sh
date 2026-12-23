@@ -19,12 +19,15 @@ DIR=${1:-.} exceptions=${2:-.glpi-security-exceptions}
 here=$(cd "$(dirname "$0")" && pwd)
 
 # Racine du dépôt : outillage de développement, de test, d'analyse ou de CI.
-# Dossiers (tout leur contenu) puis fichiers.
-FORBIDDEN='^(tests|\.github|\.glpi-security-exceptions\.d|\.semgrep|\.phpstan[^/]*|node_modules|\.vscode|\.idea|\.devcontainer)/'
+# Dossiers (tout leur contenu) puis fichiers. Les consignes destinées aux assistants de code
+# (AGENTS.md, CLAUDE.md, quelle que soit leur casse, .cursorrules, .claude/, .cursor/) sont des
+# fichiers de développement : refusées comme le reste de l'outillage.
+FORBIDDEN='^(tests|\.github|\.claude|\.cursor|\.glpi-security-exceptions\.d|\.semgrep|\.phpstan[^/]*|node_modules|\.vscode|\.idea|\.devcontainer)/'
 FORBIDDEN+='|^(phpstan[^/]*|\.phpstan-bootstrap\.php|phpunit[^/]*|\.phpunit[^/]*|\.php-cs-fixer[^/]*|\.php_cs[^/]*'
 FORBIDDEN+='|phpcs\.xml[^/]*|psalm\.xml[^/]*|rector\.php|infection\.json[^/]*|\.editorconfig|\.yamllint[^/]*'
 FORBIDDEN+='|\.gitignore|\.gitattributes|\.glpi-security-exceptions|docker-compose[^/]*|Dockerfile|\.dockerignore'
-FORBIDDEN+='|package\.json|package-lock\.json|\.eslintrc[^/]*|\.stylelintrc[^/]*|sonar-project\.properties)$'
+FORBIDDEN+='|package\.json|package-lock\.json|\.eslintrc[^/]*|\.stylelintrc[^/]*|sonar-project\.properties'
+FORBIDDEN+='|[Aa][Gg][Ee][Nn][Tt][Ss]\.md|[Cc][Ll][Aa][Uu][Dd][Ee]\.md|\.cursorrules)$'
 
 # Documents et scripts internes, sans utilité pour qui installe le plugin : scripts de
 # développement (tools/), charte de contribution interne (CHARTE.md), brouillons et notes de
