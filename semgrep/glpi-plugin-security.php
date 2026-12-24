@@ -217,3 +217,33 @@ final class DemoCallCurlCheckedByGlpi
         return $checked . $checkedShort . $unchecked . $variable;
     }
 }
+
+// parime/glpi-plugin-template#37 : une sauvegarde ou un export ne contient jamais un secret en
+// clair ; la valeur chiffrée par la clé GLPI est copiée telle quelle.
+final class DemoBackupSecrets
+{
+    public function export(string $path, array $row, $handle): void
+    {
+        $glpikey = new GLPIKey();
+        $clear = $glpikey->decrypt($row['password']);
+        // ruleid: glpi-decrypted-secret-written-to-file
+        file_put_contents($path, json_encode(['password' => $clear]));
+        // ruleid: glpi-decrypted-secret-written-to-file
+        fwrite($handle, (new GLPIKey())->decrypt($row['api_key']) . "\n");
+        // ruleid: glpi-decrypted-secret-written-to-file
+        gzwrite($handle, 'token=' . $glpikey->decrypt($row['token']));
+        // ruleid: glpi-decrypted-secret-written-to-file, glpi-csv-cell-not-neutralized
+        fputcsv($handle, ['secret', $clear]);
+        // ok: glpi-decrypted-secret-written-to-file
+        file_put_contents($path, json_encode(['password' => $row['password']]));
+        // ok: glpi-decrypted-secret-written-to-file
+        fwrite($handle, $row['name'] . "\n");
+    }
+
+    public function restore(array $values): void
+    {
+        $glpikey = new \GLPIKey();
+        // ok: glpi-decrypted-secret-written-to-file
+        Config::setConfigurationValues('plugin:demo', ['smtp_password' => $glpikey->decrypt($values['smtp_password'])]);
+    }
+}

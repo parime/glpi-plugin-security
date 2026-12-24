@@ -235,3 +235,33 @@ rules:
           - pattern: include_once __DIR__ . '/vendor/autoload.php';
       - pattern-not-inside: |
           if (...) { ... }
+
+  # --- Composant commun « Sauvegarde » du modèle (parime/glpi-plugin-template#37) ---
+
+  - id: glpi-decrypted-secret-written-to-file
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Secret déchiffré par GLPIKey écrit dans un fichier (sauvegarde, export, journal) : quiconque
+      lit le fichier obtient l'accès en clair. Écrire la valeur chiffrée telle qu'elle est en base
+      (seule l'instance qui a la clé la relit), ou ne pas l'écrire. Une restauration déchiffre en
+      mémoire puis rend la valeur à Config::setConfigurationValues(), qui la chiffre à nouveau.
+    mode: taint
+    pattern-sources:
+      - pattern: (new GLPIKey())->decrypt(...)
+      - pattern: (new \GLPIKey())->decrypt(...)
+      - patterns:
+          - pattern: $K->decrypt(...)
+          - metavariable-regex:
+              metavariable: $K
+              regex: (?i)^\$\w*key\w*$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: file_put_contents($F, $DATA, ...)
+              - pattern: fwrite($H, $DATA, ...)
+              - pattern: fputs($H, $DATA, ...)
+              - pattern: gzwrite($H, $DATA, ...)
+              - pattern: fputcsv($H, $DATA, ...)
+              - pattern: error_log($DATA, ...)
+          - focus-metavariable: $DATA

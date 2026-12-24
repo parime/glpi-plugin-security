@@ -76,6 +76,7 @@ protection.
 | `glpi-or-die` | `or die()` à l'installation |
 | `glpi-session-message-unescaped-input` | Saisie non échappée dans un message de session (affiché avec `\|raw`) |
 | `glpi-unconditional-vendor-autoload` | `vendor/autoload.php` chargé sans condition : erreur fatale sur chaque page sans `vendor/` |
+| `glpi-decrypted-secret-written-to-file` | Secret déchiffré par `GLPIKey` écrit dans un fichier (sauvegarde, export, journal) : à copier chiffré tel qu'en base (composant « Sauvegarde » du modèle, charte section 9 ter) |
 | `glpi-visibility-from-canviewitem-only` (avertissement) | `canViewItem()` seul pour décider d'afficher un élément |
 
 #### Exports CSV et appels HTTP sortants
