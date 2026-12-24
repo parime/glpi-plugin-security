@@ -5,6 +5,23 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Ajouté
+- `heavy-paths: '@documentation'` (`checks/heavy-changes.sh`) : liste blanche commune des fichiers
+  sans effet sur le code ni sur le paquet, seuls à pouvoir sauter les contrôles lourds d'une pull
+  request : `.md` de la racine, `.md` et captures (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) de
+  `docs/`, fragments `changes/unreleased/*.md`, `.github/ISSUE_TEMPLATE/`, fiche du catalogue
+  `<clé>.xml`. Tout autre fichier, même inconnu, lance tout (`.po` et `.mo`, workflows,
+  `.gitattributes`, `phpunit.xml`...). Les motifs qui suivent l'emportent (fichier de `docs/` lu
+  par les tests). Nouveau motif `/…` limité à son niveau de dossier (`/*.md` : la racine).
+  Les listes à la main (`!*.md !*.png`) exemptaient aussi `src/a.md` ou `pics/logo.png`, et
+  laissaient lourde une PR qui ne touchait que la fiche du catalogue.
+- Workflow réutilisable `changes.yml` : la même décision pour la CI propre de chaque plugin
+  (PHPUnit, installations dans un vrai GLPI, matrice d'accès), sortie `heavy`. README : jobs à
+  matrice exigés, job qui en réunit d'autres (« Quality Gate »), SonarQube Cloud.
+- `checks/check-marketplace-xml.sh`, dans le job de la charte : fiche du catalogue `<clé>.xml` bien
+  formée (xmllint) et d'élément racine `<root>`. Léger, il tourne aussi sur une PR de
+  documentation seule.
+
 ### Modifié
 - `checks/check-readme-badges.py` : le badge Weblate (`hosted.weblate.org/widget/…/svg-badge.svg`)
   sort du jeu commun, il s'affiche cassé en tête des README. Il est désormais signalé en

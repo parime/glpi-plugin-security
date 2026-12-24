@@ -10,7 +10,7 @@
 #       with:
 #         plugin-key: monplugin            # nom du dossier du plugin dans plugins/
 #         # seed-command: php plugins/monplugin/tests/security/setup.php   (facultatif)
-#         # heavy-paths: '* !docs/* !*.md'   (facultatif : PR de documentation sans vrai GLPI)
+#         # heavy-paths: '@documentation'   (facultatif : PR de documentation seule sans vrai GLPI)
 #
 # Voir README.md : ce que chaque contrôle vérifie, et le fichier d'exceptions justifiées.
 name: Contrôles de sécurité des plugins GLPI
@@ -38,7 +38,7 @@ on:
         type: string
         default: .glpi-security-exceptions
       heavy-paths:
-        description: "Fichiers qui justifient les contrôles lourds d'une pull request (vrai GLPI : onglets et notifications, intégration, mise à jour, parcours des pages), motifs séparés par des espaces ou des sauts de ligne, « !motif » exclut, le dernier l'emporte (checks/heavy-changes.sh). Vide (par défaut) : ils tournent toujours"
+        description: "Fichiers qui justifient les contrôles lourds d'une pull request (vrai GLPI : onglets et notifications, intégration, mise à jour, parcours des pages), motifs séparés par des espaces ou des sauts de ligne, « !motif » exclut, le dernier l'emporte ; « @documentation » : liste blanche commune des fichiers de documentation seule (checks/heavy-changes.sh). Vide (par défaut) : ils tournent toujours"
         required: false
         type: string
         default: ''
@@ -172,6 +172,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           HEAVY_PATHS: ${{ inputs.heavy-paths }}
+          PLUGIN_KEY: ${{ inputs.plugin-key }}
         run: bash security/checks/heavy-changes.sh plugin "$EVENT"
 
   semgrep:
@@ -309,6 +310,11 @@ jobs:
       # Jeu commun de badges du README (charte section 10, issue #62) : avertissements seulement.
       - name: Badges du README (jeu commun, ordre)
         run: python3 .glpi-plugin-security/checks/check-readme-badges.py .
+      # Léger, donc aussi sur une PR de documentation seule (fiche du catalogue modifiée).
+      - name: Fiche du catalogue bien formée (<clé>.xml, xmllint)
+        env:
+          PLUGIN_KEY: ${{ inputs.plugin-key }}
+        run: bash .glpi-plugin-security/checks/check-marketplace-xml.sh . "$PLUGIN_KEY"
 
   entrypoints:
     name: Points d'entrée, matrice d'accès et exigences marketplace
