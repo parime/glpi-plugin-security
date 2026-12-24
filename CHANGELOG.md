@@ -5,6 +5,12 @@ Les versions antérieures à v1.11.0 sont décrites dans les
 
 ## Non publié
 
+### Modifié
+- `checks/check-readme-badges.py` : le badge Weblate (`hosted.weblate.org/widget/…/svg-badge.svg`)
+  sort du jeu commun, il s'affiche cassé en tête des README. Il est désormais signalé en
+  avertissement où qu'il soit dans le README (ligne des badges ou section des traductions), avec le
+  conseil de garder un simple lien texte vers Weblate. Cas couverts par l'auto-test.
+
 ## v1.15.4
 
 ### Corrigé
