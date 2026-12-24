@@ -3,7 +3,7 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
-## Non publié
+## v1.15.6
 
 ### Ajouté
 - `heavy-paths: '@documentation'` (`checks/heavy-changes.sh`) : liste blanche commune des fichiers

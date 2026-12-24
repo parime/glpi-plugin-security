@@ -8,7 +8,7 @@
 #
 #   jobs:
 #     changes:
-#       uses: parime/glpi-plugin-security/.github/workflows/changes.yml@v1.15.4
+#       uses: parime/glpi-plugin-security/.github/workflows/changes.yml@v1.15.6
 #       # with:
 #       #   heavy-paths: '@documentation docs/INTEGRATION*.md'   (fichiers lus par les tests)
 #     tests:
@@ -36,7 +36,7 @@ on:
         required: false
         type: string
         # À passer à la nouvelle étiquette dans le commit étiqueté (contrôlé par self-test.yml).
-        default: v1.15.4
+        default: v1.15.6
     outputs:
       heavy:
         description: "« false » si la pull request ne touche que des fichiers hors heavy-paths, sinon « true »"
