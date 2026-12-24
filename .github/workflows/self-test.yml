@@ -408,6 +408,21 @@ jobs:
           if grep -q "::warning" <<< "$out"; then
             echo "$out"; echo "::error::secgood a le jeu commun de badges"; exit 1
           fi
+      - name: Badges du README (badge Weblate retiré du jeu, signalé s'il revient)
+        run: |
+          d=tests/fixtures/readme-weblate; mkdir -p "$d"; cp tests/fixtures/secgood/setup.php "$d/"
+          w='[![Traduction](https://hosted.weblate.org/widget/x/svg-badge.svg)](https://hosted.weblate.org/engage/x/)'
+          sed "3s|\$| $w|" tests/fixtures/secgood/README.md > "$d/README.md"
+          out=$(python3 checks/check-readme-badges.py "$d")
+          grep -q "badge traduction Weblate" <<< "$out" \
+            || { echo "$out"; echo "::error::le badge Weblate en tête du README n'est plus signalé"; exit 1; }
+          if grep -q "hors du jeu commun\|ordre attendu\|absents" <<< "$out"; then
+            echo "$out"; echo "::error::le badge Weblate ne doit donner que son propre avertissement"; exit 1
+          fi
+          { head -n 3 tests/fixtures/secgood/README.md; printf '\n%s\n' "$w"; tail -n +4 tests/fixtures/secgood/README.md; } > "$d/README.md"
+          out=$(python3 checks/check-readme-badges.py "$d")
+          grep -q "badge traduction Weblate" <<< "$out" \
+            || { echo "$out"; echo "::error::le badge Weblate plus bas dans le README n'est plus signalé"; exit 1; }
 
   entrypoints:
     name: Points d'entrée, matrice d'accès et exigences marketplace (secbad échoue, secgood passe)

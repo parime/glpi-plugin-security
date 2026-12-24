@@ -634,8 +634,10 @@ chaque dépôt (parime est un compte personnel, sans secret d'organisation), tra
 Même jeu de badges, dans le même ordre, sur la ligne qui suit le titre du README de chaque dépôt
 (charte de glpi-plugin-template, section 10) : licence, PHP minimal et versions GLPI (plugins),
 CI, dernière version, téléchargements, SonarQube Cloud (barrière qualité, couverture, sécurité,
-fiabilité, maintenabilité), traduction Weblate. Absents, doublons, badges hors du jeu et ordre
-sont annotés en avertissement, sans jamais faire échouer le job.
+fiabilité, maintenabilité). Absents, doublons, badges hors du jeu et ordre sont annotés en
+avertissement, sans jamais faire échouer le job. Le badge Weblate est retiré du jeu (il s'affiche
+cassé) : où qu'il soit dans le README, il donne un avertissement ; un simple lien texte vers la page
+Weblate du projet suffit pour orienter les traducteurs.
 
 ## Contrôles lourds seulement quand ils servent (`heavy-paths`)
 
