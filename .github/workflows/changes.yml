@@ -1,0 +1,72 @@
+# Contrôles lourds nécessaires ? Workflow réutilisable pour la CI propre de chaque plugin
+# (PHPUnit, installation dans un vrai GLPI 11 et 12, matrice d'accès...), même décision que le job
+# « changes » de plugin-security.yml (checks/heavy-changes.sh) : une pull request qui ne touche que
+# des fichiers de la liste blanche @documentation (README, fiche du catalogue, captures de docs/,
+# fragments de CHANGELOG...) ne lance pas ces jobs, qui valent alors « skipped ».
+#
+# Dans .github/workflows/ci.yml du plugin :
+#
+#   jobs:
+#     changes:
+#       uses: parime/glpi-plugin-security/.github/workflows/changes.yml@v1.15.4
+#       # with:
+#       #   heavy-paths: '@documentation docs/INTEGRATION*.md'   (fichiers lus par les tests)
+#     tests:
+#       needs: changes
+#       if: ${{ !cancelled() && needs.changes.outputs.heavy != 'false' }}
+#
+# Push (main, dev), planification, lancement manuel, publication, liste des fichiers illisible ou
+# job en échec : tout tourne (les jobs ne sautent que sur heavy=false explicite). Pas de
+# paths-ignore dans le déclencheur : un workflow qui ne démarre pas laisse un contrôle exigé « en
+# attente » pour toujours. Un job à matrice dont un nom développé est exigé ne doit pas sauter au
+# niveau du job (le contrôle sauté garde le nom non développé, « ${{ matrix.x }} ») : ses étapes
+# portent la condition. README, « Contrôles lourds seulement quand ils servent ».
+name: Contrôles lourds nécessaires
+
+on:
+  workflow_call:
+    inputs:
+      heavy-paths:
+        description: "Fichiers qui justifient les jobs lourds d'une pull request (checks/heavy-changes.sh) ; par défaut la liste blanche commune @documentation"
+        required: false
+        type: string
+        default: '@documentation'
+      security-ref:
+        description: Version des contrôles communs (étiquette de parime/glpi-plugin-security)
+        required: false
+        type: string
+        # À passer à la nouvelle étiquette dans le commit étiqueté (contrôlé par self-test.yml).
+        default: v1.15.4
+    outputs:
+      heavy:
+        description: "« false » si la pull request ne touche que des fichiers hors heavy-paths, sinon « true »"
+        value: ${{ jobs.changes.outputs.heavy }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Contrôles lourds nécessaires (fichiers modifiés)
+    runs-on: ubuntu-latest
+    outputs:
+      heavy: ${{ steps.heavy.outputs.heavy }}
+    steps:
+      # Commit de fusion de la PR et son premier parent (la base à jour) : fetch-depth 2 suffit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+        with:
+          path: plugin
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+        with:
+          repository: parime/glpi-plugin-security
+          ref: ${{ inputs.security-ref }}
+          path: security
+          persist-credentials: false
+      - name: Fichiers de la pull request comparés à heavy-paths
+        id: heavy
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAVY_PATHS: ${{ inputs.heavy-paths }}
+        run: bash security/checks/heavy-changes.sh plugin "$EVENT"

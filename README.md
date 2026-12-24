@@ -32,7 +32,7 @@ jobs:
       plugin-key: monplugin   # nom du dossier dans plugins/ (plugin_version_monplugin)
       # Facultatif : une PR qui ne touche que la documentation ne démarre aucun GLPI
       # (voir « Contrôles lourds seulement quand ils servent »).
-      # heavy-paths: '* !docs/* !changes/* !*.md !*.png !*.jpg !*.svg'
+      # heavy-paths: '@documentation'
       # Facultatif : jeu de données créé avant la désinstallation, pour que le contrôle des
       # restes porte sur de vraies données (dossier de GLPI, utilisateur www-data).
       # seed-command: php plugins/monplugin/tests/security/setup.php
@@ -648,17 +648,84 @@ fichier qu'ils concernent ; sinon ils sont « skipped », ce que GitHub accepte 
 contrôle exigé. Le job « Contrôles lourds nécessaires (fichiers modifiés) » affiche sa décision et
 les fichiers qui la motivent (`checks/heavy-changes.sh`).
 
+### Liste blanche commune `@documentation` (v1.15.6)
+
+Forme conseillée : `heavy-paths: '@documentation'`. Seuls ces fichiers, sans effet sur le code ni
+sur le paquet, permettent de sauter les contrôles lourds ; **tout autre fichier, même inconnu, les
+lance** :
+
+| Motif | Fichiers |
+|---|---|
+| `/*.md` | documents à la racine (README, CHANGELOG, ROADMAP...), pas `src/a.md` |
+| `docs/*.md` | documentation, à toute profondeur sous `docs/` |
+| `docs/*.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` | captures d'écran de `docs/` (pas de SVG, qui peut porter du script) |
+| `/changes/unreleased/*.md` | fragments de CHANGELOG |
+| `/.github/ISSUE_TEMPLATE/*` | formulaires d'issue |
+| `/<clé>.xml` | fiche du catalogue des plugins, clé lue dans `plugin_version_<clé>()` de `setup.php` |
+
+Restent donc lourds : `src/`, `front/`, `templates/`, `locales/` (`.po` et `.mo` comptent comme du
+code), `setup.php`, `hook.php`, `composer.*`, `tests/`, `.github/workflows/`, `.gitattributes` (il
+change le contenu de l'archive), `phpunit.xml` et tout autre XML de la racine. Un fichier de la
+liste que le code ou les tests lisent se remet en lourd après le préréglage, le dernier motif
+l'emportant : `'@documentation docs/INTEGRATION*.md docs/tutorial/'`.
+
+Sur une PR de documentation seule, les contrôles légers tournent toujours : charte et badges du
+README, fiche du catalogue bien formée (`checks/check-marketplace-xml.sh`, xmllint), tiret
+cadratin, archive publiée, Gitleaks, Trivy, Semgrep, CodeQL, workflows, ergonomie, points d'entrée.
+
+### Dans la CI propre du plugin (`changes.yml`)
+
+Les jobs lourds du `ci.yml` d'un plugin (PHPUnit, installation dans un vrai GLPI 11 et 12, matrice
+d'accès...) suivent la même décision avec le workflow réutilisable `changes.yml` :
+
+```yaml
+jobs:
+  changes:
+    uses: parime/glpi-plugin-security/.github/workflows/changes.yml@v1.15.6
+    # with:
+    #   heavy-paths: '@documentation docs/INTEGRATION*.md'   (défaut : @documentation)
+  tests:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.heavy != 'false' }}
+  quality-gate:            # job exigé qui réunit les autres
+    needs: [changes, tests]
+    if: ${{ always() }}
+    steps:
+      - run: case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+```
+
+- **Job à matrice exigé** : un job sauté par son `if` publie un seul contrôle au nom non développé
+  (`Tests (${{ matrix.php }})`) ; le contrôle exigé sous son nom développé (`Tests (8.3)`) resterait
+  « en attente » pour toujours. Un tel job garde donc sa matrice et porte la condition sur chacune de
+  ses étapes (`if: env.HEAVY != 'false'`) : il passe en vert en quelques secondes. Même chose pour
+  un appel de workflow réutilisable en matrice dont les noms sont exigés (CI officielle GLPI) : il
+  tourne tant que ses noms développés sont exigés.
+- **Job qui en réunit d'autres** (« Quality Gate ») : `if: ${{ always() }}` et un échec si un des
+  jobs attendus a échoué ou a été annulé, « skipped » accepté. Sans `always()`, un job attendu en
+  échec fait sauter le job qui les réunit, et GitHub compte ce « skipped » comme réussi.
+- **SonarQube Cloud** garde son analyse sur une PR de documentation (`needs` sur le job lourd avec
+  `if: ${{ !cancelled() }}`) : sans rapport d'intégration, l'analyse porte sur le seul nouveau code,
+  aucun ici, et la barrière qualité est publiée comme d'habitude. Sauter l'analyse ne publierait
+  pas de barrière du tout.
+
+### Règles
+
 - Motifs séparés par des espaces ou des sauts de ligne, depuis la racine du dépôt ; `*` traverse
-  les dossiers (`*.php` : tout fichier PHP ; `templates/` : tout ce qui est dessous). `!motif`
-  exclut, et pour chaque fichier le dernier motif qui correspond l'emporte, comme dans `.gitignore`.
-- Forme conseillée, tout sauf la documentation, pour ne jamais oublier un type de fichier :
-  `'* !docs/* !changes/* !*.md !*.png !*.jpg !*.svg'`. Une liste d'inclusion
-  (`'*.php templates/ locales/ composer.* tests/ .github/ .glpi-security-exceptions*'`) marche aussi.
+  les dossiers (`*.php` : tout fichier PHP ; `templates/` : tout ce qui est dessous), sauf dans un
+  motif qui commence par `/`, qui ne vaut qu'au même niveau (`/*.md` : la racine seulement).
+  `!motif` exclut, et pour chaque fichier le dernier motif qui correspond l'emporte, comme dans
+  `.gitignore`.
+- Une liste écrite à la main reste possible (`'* !docs/* !*.md'`), mais `!*.md` ou `!*.png`
+  exemptent aussi `src/a.md` ou `pics/logo.png`, qui partent dans l'archive : préférer
+  `@documentation`.
 - Un fichier déplacé compte sous son ancien et son nouveau nom (`src/a.php` vers `docs/a.md` reste
   lourd).
-- **Tout tourne toujours** : sans `heavy-paths` (valeur par défaut), sur un push (main, dev), une
-  étiquette, un lancement manuel ou planifié, et dès que la liste des fichiers est illisible. Si le
-  job de décision échoue, les contrôles lourds tournent quand même (et le job reste rouge).
+- **Tout tourne toujours** : sans `heavy-paths` (valeur par défaut de `plugin-security.yml`), sur un
+  push (main, dev), une étiquette, un lancement manuel, planifié ou une publication, et dès que la
+  liste des fichiers est illisible. Si le job de décision échoue, les contrôles lourds tournent quand
+  même (et le job reste rouge).
 - Pas de `paths-ignore` dans le déclencheur du workflow appelant : un workflow qui ne démarre pas
   laisse un contrôle exigé « en attente » pour toujours.
 

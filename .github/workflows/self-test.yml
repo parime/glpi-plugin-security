@@ -33,12 +33,14 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          default=$(awk '/security-ref:/{f=1} f && /default:/{print $2; exit}' .github/workflows/plugin-security.yml)
-          if [ "$default" != "$TAG" ]; then
-            echo "::error::security-ref vaut $default par défaut dans plugin-security.yml, l'étiquette est $TAG"
-            exit 1
-          fi
-          echo "security-ref par défaut : $default"
+          for f in .github/workflows/plugin-security.yml .github/workflows/changes.yml; do
+            default=$(awk '/security-ref:/{f=1} f && /default:/{print $2; exit}' "$f")
+            if [ "$default" != "$TAG" ]; then
+              echo "::error::security-ref vaut $default par défaut dans $f, l'étiquette est $TAG"
+              exit 1
+            fi
+            echo "security-ref par défaut dans $f : $default"
+          done
 
   semgrep-rules:
     name: Règles Semgrep (cas de test)
@@ -716,6 +718,44 @@ jobs:
           expect pull_request "*.php" true "liste d'inclusion, fichier PHP supprimé"
           expect pull_request "docs/" true "dossier terminé par /"
           expect pull_request "* !docs/*" true "suppression de src/a.php"
+      - name: liste blanche @documentation (racine, docs/, fiche du catalogue, surcharge)
+        run: |
+          S="$PWD/checks/heavy-changes.sh"
+          d=$(mktemp -d); cd "$d"; git init -q -b main .
+          g() { git -c user.name=ci -c user.email=ci@example.org "$@"; }
+          mkdir src docs; printf '<?php\nfunction plugin_version_monplugin() {}\n' > setup.php
+          echo a > src/a.php; echo d > docs/x.md; git add -A; g commit -qm base
+          n=0
+          pr() {
+            n=$((n + 1)); git checkout -q main; git checkout -q -b "b$n"
+            for f in "$@"; do mkdir -p "$(dirname "$f")"; echo x >> "$f"; done
+            git add -A; g commit -qm "c$n"; git checkout -q --detach main; g merge -q --no-ff "b$n" -m "m$n"
+          }
+          expect() { out=$(bash "$S" . pull_request "$1"); echo "$out"; [ "$(tail -1 <<< "$out")" = "heavy=$2" ] || { echo "::error::$3 : heavy=$2 attendu"; exit 1; }; }
+          P='@documentation'
+          pr README.md CHANGELOG.md docs/a.png docs/sub/b.md docs/c.webp monplugin.xml changes/unreleased/1-x.md .github/ISSUE_TEMPLATE/bug.yml
+          expect "$P" false "documentation seule"
+          for f in phpunit.xml src/README.md tests/README.md .gitattributes .github/workflows/ci.yml docs/logo.svg \
+                   locales/fr_FR.po locales/fr_FR.mo changes/unreleased/sous/x.md autre.xml composer.json setup.php \
+                   .github/dependabot.yml templates/a.html.twig docs/script.js inconnu; do
+            pr README.md "$f"; expect "$P" true "README.md + $f"
+          done
+          pr docs/INTEGRATION.md; expect "$P docs/INTEGRATION*.md" true "fichier lu par les tests remis en lourd"
+          pr docs/AUTRE.md; expect "$P docs/INTEGRATION*.md" false "surcharge limitée à son motif"
+          pr monplugin.xml; PLUGIN_KEY=autre expect "$P" true "fiche d'une autre clé (PLUGIN_KEY)"
+          git checkout -q main; git rm -q setup.php; g commit -qm sans-setup; pr monplugin.xml; expect "$P" true "sans setup.php, aucune fiche connue"
+          out=$(bash "$S" . push "$P"); [ "$(tail -1 <<< "$out")" = heavy=true ] || { echo "::error::push : heavy=true attendu"; exit 1; }
+      - name: fiche du catalogue bien formée (check-marketplace-xml.sh)
+        run: |
+          S="$PWD/checks/check-marketplace-xml.sh"; d=$(mktemp -d)
+          bash "$S" "$d" monplugin || { echo "::error::sans fiche, rien à contrôler"; exit 1; }
+          printf '<?xml version="1.0"?>\n<root><key>monplugin</key></root>\n' > "$d/monplugin.xml"
+          bash "$S" "$d" monplugin || { echo "::error::fiche correcte refusée"; exit 1; }
+          printf '<root><key>monplugin</key>\n' > "$d/monplugin.xml"
+          if bash "$S" "$d" monplugin; then echo "::error::fiche mal formée acceptée"; exit 1; fi
+          printf '<plugin><key>monplugin</key></plugin>\n' > "$d/monplugin.xml"
+          if bash "$S" "$d" monplugin; then echo "::error::racine autre que <root> acceptée"; exit 1; fi
+          if bash "$S" "$d" 'mon/plugin'; then echo "::error::clé invalide acceptée"; exit 1; fi
 
   exceptions-fragments:
     name: Exceptions en fragments (.glpi-security-exceptions.d)
@@ -770,6 +810,7 @@ jobs:
       - name: Vérifie la présence des jobs et des entrées
         run: |
           f=.github/workflows/plugin-security.yml; ko=0
+          grep -q "^  changes:$" .github/workflows/changes.yml || { echo "::error::job « changes » absent de .github/workflows/changes.yml"; ko=1; }
           for j in changes semgrep translations typography colors navigation archive workflows charter entrypoints secrets dependencies codeql-languages codeql dependency-review runtime translated-assertions integration-language upgrade pages-shard pages; do grep -q "^  $j:$" "$f" || { echo "::error::job « $j » absent de $f"; ko=1; }; done
           for i in heavy-paths navigation-mode tabs-mode pages-mode pages-shards upgrade-test integration-languages translated-assertions-mode security-ref; do grep -q "^      $i:$" "$f" || { echo "::error::entrée « $i » absente de $f"; ko=1; }; done
           exit $ko
