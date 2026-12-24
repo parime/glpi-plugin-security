@@ -22,6 +22,8 @@ Les versions antérieures à v1.11.0 sont décrites dans les
   formée (xmllint) et d'élément racine `<root>`. Léger, il tourne aussi sur une PR de
   documentation seule.
 
+## v1.15.5
+
 ### Modifié
 - `checks/check-readme-badges.py` : le badge Weblate (`hosted.weblate.org/widget/…/svg-badge.svg`)
   sort du jeu commun, il s'affiche cassé en tête des README. Il est désormais signalé en
