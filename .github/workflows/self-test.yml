@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
       - run: semgrep --validate --config semgrep/ --metrics=off
       - run: semgrep --test semgrep/ --metrics=off
-      - name: Export CSV et appel HTTP (secbad signalé, secgood propre)
+      - name: Export CSV, appel HTTP et secret déchiffré (secbad signalé, secgood propre)
         run: |
           # Fichiers copiés hors du dépôt et analysés depuis leur dossier, comme dans un plugin : les règles
           # excluent tests/, et Semgrep ignore par défaut les dossiers tests/ de son projet.
@@ -71,6 +71,12 @@ jobs:
           good=$(scan secgood connector.php)
           printf %s "$bad" | grep -q "$id" || { echo "::error::$id ne détecte plus le défaut de secbad/inc/connector.php"; ko=1; }
           if printf %s "$good" | grep -q "$id"; then echo "::error::$id signale secgood/inc/connector.php"; ko=1; fi
+          # Composant « Sauvegarde » du modèle (glpi-plugin-template#37) : secret déchiffré écrit dans un fichier.
+          id=glpi-decrypted-secret-written-to-file
+          bad=$(scan secbad backup.php)
+          good=$(scan secgood backup.php)
+          printf %s "$bad" | grep -q "$id" || { echo "::error::$id ne détecte plus le défaut de secbad/inc/backup.php"; ko=1; }
+          if printf %s "$good" | grep -q "$id"; then echo "::error::$id signale secgood/inc/backup.php"; ko=1; fi
           exit $ko
 
   runtime-checks:

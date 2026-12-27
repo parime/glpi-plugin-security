@@ -3,6 +3,17 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## [Non publié]
+
+### Ajouté
+- Règle Semgrep `glpi-decrypted-secret-written-to-file` (bloquante) : un secret déchiffré par
+  `GLPIKey::decrypt()` qui atteint `file_put_contents()`, `fwrite()`, `fputs()`, `gzwrite()`,
+  `fputcsv()` ou `error_log()` (analyse de flux) est signalé. Une sauvegarde, un export ou un
+  journal ne contient jamais un secret en clair : la valeur chiffrée se copie telle qu'en base.
+  Contrôle du composant commun « Sauvegarde » du modèle (parime/glpi-plugin-template#37, charte
+  section 9 ter), applicable à tous les plugins. Cas de test dans `semgrep/`, défaut volontaire
+  `secbad/inc/backup.php` et version correcte `secgood/inc/backup.php` vérifiés par l'auto-test.
+
 ## v1.15.6
 
 ### Ajouté
