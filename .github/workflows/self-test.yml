@@ -478,6 +478,23 @@ jobs:
           echo '{"shard": [1, 2], "prefix": "plugins/", "accounts": []}' > report.json
           out=$(python3 "$GITHUB_WORKSPACE/checks/crawl-pages.py" --merge report.json --shards 2 2>&1) || true
           grep -q "rapports des tranches incomplets" <<< "$out" || { echo "$out"; echo "::error::rapport du dossier de travail non lu"; exit 1; }
+      # axe-core du parcours des pages : sources de secours essayées dans l'ordre, fichier accepté
+      # seulement avec l'empreinte épinglée, échec si aucune source ne le fournit (403 de jsDelivr).
+      - name: fetch-axe.sh essaie les sources suivantes et garde le contrôle d'empreinte
+        run: |
+          w=$(mktemp -d)
+          bash checks/fetch-axe.sh "$w/defaut/axe.min.js" || { echo "::error::sources par défaut en échec"; exit 1; }
+          out=$(bash checks/fetch-axe.sh "$w/defaut/axe.min.js") && grep -q "déjà présent" <<< "$out" \
+            || { echo "$out"; echo "::error::fichier vérifié non réutilisé"; exit 1; }
+          out=$(AXE_SOURCES="https://127.0.0.1:9/axe.min.js https://unpkg.com/axe-core@4.10.3/axe.js https://registry.npmjs.org/axe-core/-/axe-core-4.10.3.tgz" \
+            bash checks/fetch-axe.sh "$w/secours/axe.min.js") || { echo "$out"; echo "::error::source de secours non essayée"; exit 1; }
+          grep -q "::warning::axe-core : https://127.0.0.1:9/axe.min.js indisponible" <<< "$out" || { echo "$out"; echo "::error::source indisponible non signalée"; exit 1; }
+          grep -q "::warning::axe-core : empreinte inattendue pour https://unpkg.com/axe-core@4.10.3/axe.js" <<< "$out" || { echo "$out"; echo "::error::fichier d'empreinte inattendue accepté"; exit 1; }
+          cmp -s "$w/defaut/axe.min.js" "$w/secours/axe.min.js" || { echo "::error::fichiers différents selon la source"; exit 1; }
+          out=$(AXE_SOURCES="https://unpkg.com/axe-core@4.10.3/axe.js" bash checks/fetch-axe.sh "$w/refus/axe.min.js") \
+            && { echo "$out"; echo "::error::axe-core accepté sans l'empreinte attendue"; exit 1; }
+          grep -q "^::error::axe-core indisponible" <<< "$out" || { echo "$out"; echo "::error::échec non signalé"; exit 1; }
+          [ ! -e "$w/refus/axe.min.js" ] || { echo "::error::fichier refusé écrit malgré tout"; exit 1; }
 
   analyses:
     name: Gitleaks, Trivy et langages CodeQL (secbad échoue, secgood passe)

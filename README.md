@@ -534,6 +534,10 @@ Lancement local (Docker) : `bash checks/start-glpi.sh`, puis
 (`GLPI_CONTAINER` et `GLPI_DB_CONTAINER` pour d'autres noms de conteneurs, `CRAWL_WORK` pour le
 dossier de travail). En tranches : `CRAWL_SHARD=k/N CRAWL_WORK=<rapports>/pages-k bash checks/check-pages.sh ...`
 pour chaque tranche, puis `bash checks/check-pages-merge.sh <dossier> <rapports> N [exceptions] [error|warning] [tabs-mode]`.
+axe-core 4.10.3 est téléchargé par `checks/fetch-axe.sh` : archive du registre npm, puis jsDelivr,
+puis unpkg, chacune avec relances (jsDelivr refusait parfois les runners GitHub par un 403). Le
+fichier n'est accepté qu'avec son empreinte SHA-256 épinglée ; si aucune source ne le fournit, le
+parcours échoue (« axe-core indisponible »).
 
 ### Points d'entrée, matrice d'accès et exigences marketplace (`checks/`)
 
