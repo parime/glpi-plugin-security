@@ -40,7 +40,9 @@ for src in $AXE_SOURCES; do
     *) fetch "$src" "$TMP/axe.min.js" ;;
   esac
   if [ "$(sha "$TMP/axe.min.js")" = "$AXE_SHA256" ]; then
-    mkdir -p "$(dirname "$DEST")" && cp "$TMP/axe.min.js" "$DEST" || { echo "::error::axe-core : écriture de $DEST impossible"; exit 1; }
+    if ! { mkdir -p "$(dirname "$DEST")" && cp "$TMP/axe.min.js" "$DEST"; }; then
+      echo "::error::axe-core : écriture de $DEST impossible"; exit 1
+    fi
     echo "axe-core $AXE_VERSION téléchargé depuis $src (empreinte vérifiée)"
     exit 0
   fi
