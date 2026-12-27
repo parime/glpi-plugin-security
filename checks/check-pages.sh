@@ -25,10 +25,9 @@ mkdir -p "$W"
 LEVEL=$([ "$MODE" = warning ] && echo warning || echo error)
 SHARD=${CRAWL_SHARD:-}
 # Image Playwright de la CI de GRC (tests/security/js-errors.py) ; playwright Python, même version,
-# installé au lancement. axe-core épinglé par son empreinte.
+# installé au lancement. axe-core épinglé par son empreinte, téléchargé par fetch-axe.sh (plusieurs
+# sources officielles, relances).
 PLAYWRIGHT_IMAGE=mcr.microsoft.com/playwright/python:v1.57.0-noble@sha256:3de745b23fc4b33fccbcb3f592ee52dd5c80ce79f19f839c825ce23364e403c1
-AXE_URL=https://cdn.jsdelivr.net/npm/axe-core@4.10.3/axe.min.js
-AXE_SHA256=880970c081707360e64f34cea25ff91892f5bc95675b0776925b9709dd8a68bb
 # Chemin d'un dossier pour docker run -v (Git Bash sous Windows : F:/...).
 hostpath() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
 HERE=$(hostpath "$(dirname "$0")")
@@ -56,10 +55,7 @@ docker cp "$HERE/crawl-data.php" "$C":/tmp/crawl-data.php
 docker exec -u www-data "$C" php /tmp/crawl-data.php "$KEY" "${ADMIN%%:*}" "${ADMIN#*:}" > "$W/data.json" \
   || { echo "::error::données du parcours illisibles (crawl-data.php)"; cat "$W/data.json"; exit 1; }
 echo "Données : $(tail -1 "$W/data.json" | head -c 2000)"
-if [ "$(sha256sum "$W/axe.min.js" 2>/dev/null | cut -d' ' -f1)" != "$AXE_SHA256" ]; then
-  curl -fsSL --proto =https --proto-redir =https "$AXE_URL" -o "$W/axe.min.js" || { echo "::error::axe-core indisponible"; exit 1; }
-  [ "$(sha256sum "$W/axe.min.js" | cut -d' ' -f1)" = "$AXE_SHA256" ] || { echo "::error::empreinte d'axe-core inattendue"; exit 1; }
-fi
+bash "$(dirname "$0")/fetch-axe.sh" "$W/axe.min.js" || exit 1
 EXC_ARG=()
 # Fichier d'exceptions et ses fragments (.glpi-security-exceptions.d/*), réunis en un seul fichier.
 if [ -n "$EXCEPTIONS" ] && { [ -f "$DIR/$EXCEPTIONS" ] || [ -d "$DIR/$EXCEPTIONS.d" ]; }; then
