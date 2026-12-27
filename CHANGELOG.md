@@ -3,6 +3,19 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.16.1
+
+### Corrigé
+- Parcours des pages (`checks/check-pages.sh`) : axe-core n'était téléchargé que depuis jsDelivr,
+  qui refusait parfois les runners GitHub par un 403 immédiat (« axe-core indisponible », une
+  relance suffisait ; quatre plugins touchés le même jour). Nouveau script `checks/fetch-axe.sh` :
+  archive du registre npm (`registry.npmjs.org`), puis jsDelivr, puis unpkg, chacune avec relances
+  espacées (`--retry 4 --retry-all-errors`) et User-Agent générique. Le contrôle n'est pas affaibli :
+  le fichier n'est accepté qu'avec son empreinte SHA-256 épinglée (identique pour les trois
+  sources), et le parcours échoue toujours si aucune source ne le fournit. Essais dans
+  `self-test.yml` : source indisponible puis source suivante, fichier d'empreinte inattendue écarté,
+  échec sans aucune source valable.
+
 ## v1.16.0
 
 ### Corrigé
