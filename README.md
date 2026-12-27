@@ -549,6 +549,31 @@ Chaque plugin garde ses fichiers de réglage dans son dépôt.
 Lancement local, depuis le dossier du plugin :
 `php <glpi-plugin-security>/checks/check-marketplace-readiness.php . [--update-baseline]`.
 
+#### Essai CSRF : GLPI 11 et GLPI 12 ne se testent pas de la même façon
+
+GLPI 12 n'a plus de jeton CSRF. Tout POST, du cœur comme des plugins, passe par un contrôle
+central (`src/Glpi/Http/CsrfChecker.php`) :
+
+- `Sec-Fetch-Site` vaut `same-origin` ou `none` : accepté ; toute autre valeur : 403 ;
+- sans `Sec-Fetch-Site`, l'en-tête `Origin` doit correspondre à `Host` ;
+- sans aucun des deux en-têtes (curl, scripts) : accepté exprès.
+
+`Session::checkCSRF()` ne fait plus rien sous GLPI 12. Un essai « envoi sans jeton, attendu 403 »
+n'y prouve donc rien : la requête passe le contrôle et le code obtenu dépend du plugin. Sous
+GLPI 11, le jeton `_glpi_csrf_token` reste vérifié de façon centrale. Le hook `csrf_compliant` est
+ignoré depuis GLPI 11.0 : le déclarer ne change rien.
+
+La matrice d'accès commune (`scripts/security/access-matrix-base.sh`) détecte la version testée
+(`detect_glpi_major`, ou `GLPI_MAJOR=11|12` fourni par la CI) et choisit l'essai :
+
+| GLPI | Essai de `csrf_post <adresse> <données>` | Attendu |
+|---|---|---|
+| 12 | envoi avec `Origin: https://attaquant.example` et `Sec-Fetch-Site: cross-site` | 403 |
+| 11 | envoi sans `_glpi_csrf_token` | 403 |
+
+Une matrice propre au plugin qui n'utilise pas ce script envoie les deux en-têtes (sans jeton) :
+la requête est refusée par les deux versions, pour la bonne raison sous chacune.
+
 ### Charte commune (`checks/check-charter.sh`, bloquant)
 
 La part mécanique de la [charte commune des plugins](https://github.com/parime/glpi-plugin-template/blob/main/CHARTE.md) :

@@ -46,6 +46,8 @@ run_access_tests() {
   
   # Example: Test ajax endpoints
   # expect "ajax/endpoint.php" $OPEN "$(code "$PLUGIN_AJAX/endpoint.php")"
+  # Essai CSRF (envoi forgé par un site tiers) : refusé par GLPI pour tous les profils.
+  # expect "front/config.php : envoi CSRF" 403 "$(csrf_post "$PLUGIN_FRONT/config.php" "update=1")"
   
   # Each plugin should define its own endpoints here
   echo "Error: Plugin-specific tests not defined. Please implement run_access_tests() in your plugin's access-matrix.sh"
@@ -70,6 +72,24 @@ init_access_matrix() {
   code() { curl -s -o /dev/null -w '%{http_code}' -c "$JAR" -b "$JAR" "$@"; }
   page() { curl -s -c "$JAR" -b "$JAR" "$@"; }
   csrf() { curl -s -c "$JAR" -b "$JAR" "$BASE/front/central.php" | grep -o 'glpi:csrf_token" content="[^"]*"' | sed 's/.*content="//;s/"//'; }
+  # Version majeure de GLPI (GLPI_MAJOR fournie, sinon lue dans la page centrale ou de connexion).
+  detect_glpi_major() {
+    case "${GLPI_MAJOR:-}" in 1[1-9]) return ;; esac
+    GLPI_MAJOR=$(page "$BASE/front/central.php" | grep -oE 'GLPI [0-9]+\.[0-9]+\.[0-9]+' | head -1 | sed -E 's/GLPI ([0-9]+)\..*/\1/')
+    case "$GLPI_MAJOR" in
+      1[1-9]) ;;
+      *) if curl -s "$BASE/" | grep -q 'name="_glpi_csrf_token"'; then GLPI_MAJOR=11; else GLPI_MAJOR=12; fi ;;
+    esac
+  }
+  # Essai CSRF, attendu 403 : GLPI 12 refuse un envoi venu d'un autre site (Origin, Sec-Fetch-Site)
+  # et accepte un envoi sans ces en-têtes, même sans jeton ; GLPI 11 refuse l'envoi sans jeton.
+  csrf_post() { # adresse, données
+    if [ "${GLPI_MAJOR:-12}" -ge 12 ]; then
+      code -H 'Origin: https://attaquant.example' -H 'Sec-Fetch-Site: cross-site' -d "$2" "$1"
+    else
+      code -d "$2" "$1"
+    fi
+  }
   expect() { 
     if [ "$2" = "$3" ]; then 
       echo "OK  $1 ($3)"; 
@@ -100,6 +120,7 @@ for try in 1 2 3 4 5; do
   [ "$try" = 5 ] && { echo "::error::connexion impossible pour $LOGIN"; rm -f "$JAR"; exit 1; }
   sleep 3
 done
+detect_glpi_major
 
 PLUGIN_FRONT="$BASE/plugins/$PLUGIN_KEY/front"
 PLUGIN_AJAX="$BASE/plugins/$PLUGIN_KEY/ajax"
