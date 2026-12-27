@@ -3,7 +3,20 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
-## [Non publié]
+## v1.16.0
+
+### Corrigé
+- Matrice d'accès commune (`scripts/security/access-matrix-base.sh`, modèle
+  `TEMPLATE-access-matrix.sh`) : l'essai CSRF « envoi sans jeton, attendu 403 » ne prouvait rien
+  sous GLPI 12, qui n'a plus de jeton et accepte exprès un POST sans en-têtes `Origin` ni
+  `Sec-Fetch-Site`. Nouvelle fonction `csrf_post` : sous GLPI 12, envoi avec
+  `Origin: https://attaquant.example` et `Sec-Fetch-Site: cross-site` (refusé par
+  `Glpi\Http\CsrfChecker`) ; sous GLPI 11, envoi sans jeton. Version détectée par
+  `detect_glpi_major` (page centrale, à défaut page de connexion), ou fournie par `GLPI_MAJOR`.
+  Vérifié sur GLPI 12.0 et 11.0.13 : 403 dans les deux cas, alors que l'ancien essai obtenait 400
+  sous GLPI 12. README : section « Essai CSRF ».
+- `access-matrix-base.sh` : les paramètres de `init_access_matrix` étaient déclarés `local`, si
+  bien que `login_to_glpi` s'arrêtait sur `BASE: unbound variable` ; ils sont désormais globaux.
 
 ### Ajouté
 - Règle Semgrep `glpi-decrypted-secret-written-to-file` (bloquante) : un secret déchiffré par
