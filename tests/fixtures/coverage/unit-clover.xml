@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<coverage generated="0">
+  <project timestamp="0">
+    <package name="Plugin">
+      <file name="/work/plugin/src/A.php">
+        <line num="3" type="method" name="a" count="1"/>
+        <line num="4" type="stmt" count="1"/>
+        <line num="5" type="stmt" count="1"/>
+        <line num="6" type="stmt" count="0"/>
+        <line num="7" type="stmt" count="0"/>
+      </file>
+    </package>
+    <file name="/work/plugin/src/B.php">
+      <line num="4" type="stmt" count="0"/>
+      <line num="5" type="stmt" count="0"/>
+      <line num="6" type="stmt" count="0"/>
+      <line num="7" type="stmt" count="0"/>
+      <line num="8" type="stmt" count="0"/>
+    </file>
+    <file name="/work/plugin/vendor/lib/C.php">
+      <line num="4" type="stmt" count="0"/>
+    </file>
+  </project>
+</coverage>
