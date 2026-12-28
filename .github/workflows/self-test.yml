@@ -811,6 +811,8 @@ jobs:
                     "crawl onglet-refuse front/tabs.php" "crawl onglet-inactif front/tabs.php"; do
             grep -q "^::error::$id" <<< "$out" || { echo "::error::défaut non signalé : $id"; exit 1; }
           done
+          # Issue #97 : barre qui défile, en avertissement même quand les autres anomalies bloquent.
+          grep -q "^::warning::crawl onglets-defilement front/tabs.php" <<< "$out" || { echo "::error::barre qui défile non signalée"; exit 1; }
           # Issue #50 : composants du cœur ignorés, défauts équivalents du plugin toujours signalés
           # (lookalike.php : lien visible vers une page refusée, liste sans nom accessible du plugin).
           grep -q "^::error::crawl http-403 front/denied.php" <<< "$out" || { echo "::error::lien visible vers une page refusée non signalé"; exit 1; }
@@ -828,6 +830,8 @@ jobs:
         run: |
           out=$(bash checks/check-pages.sh tests/fixtures/secgood secgood .glpi-security-exceptions) || { echo "$out"; exit 1; }
           echo "$out"
+          grep -q "onglets-defilement" <<< "$out" && { echo "::error::barre de secgood signalée alors qu'elle tient"; exit 1; }
+          true
       # Issue #45 : parcours en 2 tranches réunies par check-pages-merge.sh. Mêmes défauts signalés
       # pour secbad, mêmes pages qu'en un seul parcours, exceptions de secgood appliquées à l'agrégat.
       - name: tranches réunies, mêmes défauts et mêmes pages qu'en un seul parcours
@@ -842,6 +846,7 @@ jobs:
           for id in "crawl http-500 front/crash.php" "crawl orphan front/hidden.php" "crawl ariane front/config.php"                     "crawl axe:image-alt front/hidden.php" "crawl php-errors" "crawl onglets-nombre front/tabs.php"                     "crawl onglet-refuse front/tabs.php" "crawl onglet-inactif front/tabs.php"; do
             grep -q "^::error::$id" <<< "$out" || { echo "::error::défaut non signalé par l'agrégat : $id"; exit 1; }
           done
+          grep -q "^::warning::crawl onglets-defilement front/tabs.php" <<< "$out" || { echo "::error::barre qui défile non signalée par l'agrégat"; exit 1; }
           a=$(grep '^RESULT crawl' <<< "$whole"); b=$(grep '^RESULT crawl' <<< "$out")
           [ "$a" = "$b" ] || { echo "::error::un seul parcours « $a », tranches réunies « $b »"; exit 1; }
           grep -q "parcourue(s) par aucune tranche" <<< "$out" && { echo "::error::page découverte mais parcourue par aucune tranche"; exit 1; }
@@ -854,6 +859,19 @@ jobs:
           done
           out=$(bash checks/check-pages-merge.sh tests/fixtures/secgood "$r" 2 .glpi-security-exceptions) || { echo "$out"; echo "::error::secgood en tranches doit passer, exceptions comprises"; exit 1; }
           echo "$out"
+
+  tab-scroll:
+    name: Barre d'onglets qui défile (cas limites et verdict, sans GLPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+      # Même image et même version de Playwright que le parcours (check-pages.sh).
+      - name: une barre qui défile est signalée, une barre qui tient ne l'est pas
+        run: |
+          IMAGE=$(sed -n 's/^PLAYWRIGHT_IMAGE=//p' checks/check-pages.sh)
+          bash checks/docker-pull.sh "$IMAGE"
+          docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro" -w /src "$IMAGE" \
+            sh -c 'pip install --quiet --disable-pip-version-check --root-user-action=ignore playwright==1.57.0 && python tests/crawl-tab-scroll.py'
 
   heavy-changes:
     name: Contrôles lourds seulement si la PR les concerne (heavy-changes.sh)
