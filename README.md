@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   security:
-    uses: parime/glpi-plugin-security/.github/workflows/plugin-security.yml@v1.11.3
+    uses: parime/glpi-plugin-security/.github/workflows/plugin-security.yml@v1.18.3
     with:
       plugin-key: monplugin   # nom du dossier dans plugins/ (plugin_version_monplugin)
       # Facultatif : une PR qui ne touche que la documentation ne démarre aucun GLPI
@@ -672,7 +672,7 @@ permissions:
   contents: read
 jobs:
   sonar:
-    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.18.1
+    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.18.3
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 ```
@@ -733,7 +733,7 @@ jamais à cause du rapport.
       contents: write
       actions: read
       checks: read
-    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.18.1
+    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.18.3
 ```
 
 ## Indicateurs en place (`checks/check-quality-setup.py`, avertissements)
@@ -799,7 +799,7 @@ d'accès...) suivent la même décision avec le workflow réutilisable `changes.
 ```yaml
 jobs:
   changes:
-    uses: parime/glpi-plugin-security/.github/workflows/changes.yml@v1.15.6
+    uses: parime/glpi-plugin-security/.github/workflows/changes.yml@v1.18.3
     # with:
     #   heavy-paths: '@documentation docs/INTEGRATION*.md'   (défaut : @documentation)
   tests:
@@ -863,7 +863,7 @@ ne doit jamais passer pour un défaut du plugin ; à l'inverse, aucune relance n
   leurs propres conteneurs, en premier pas du job :
 
   ```yaml
-      - uses: parime/glpi-plugin-security/.github/actions/docker-pull@v1.18.1
+      - uses: parime/glpi-plugin-security/.github/actions/docker-pull@v1.18.3
         with:
           images: mariadb:11 glpi/glpi:12.0.1
   ```
