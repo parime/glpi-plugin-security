@@ -585,6 +585,51 @@ jobs:
           grep -q "^::error::axe-core indisponible" <<< "$out" || { echo "$out"; echo "::error::échec non signalé"; exit 1; }
           [ ! -e "$w/refus/axe.min.js" ] || { echo "::error::fichier refusé écrit malgré tout"; exit 1; }
 
+      # Parcours des pages : seules les erreurs réseau passagères (« socket hang up ») sont relancées,
+      # au plus 3 fois ; un délai dépassé ou une autre erreur remonte au premier essai.
+      - name: crawl-pages.py relance seulement les erreurs réseau passagères
+        run: |
+          python3 - "$GITHUB_WORKSPACE/checks/crawl-pages.py" <<'PY'
+          import importlib.util, sys
+          spec = importlib.util.spec_from_file_location('crawl', sys.argv[1])
+          m = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          m.time.sleep = lambda s: None
+          calls = []
+          def run(errors):
+              calls.clear()
+              def call():
+                  calls.append(1)
+                  if len(calls) <= len(errors):
+                      raise Exception(errors[len(calls) - 1])
+                  return 'ok'
+              try:
+                  return m.net_retry(call, 'page')
+              except Exception as exc:
+                  return 'échec : %s' % exc
+          assert run(['APIRequestContext.get: socket hang up'] * 2) == 'ok' and len(calls) == 3, 'coupure passagère non relancée'
+          assert run(['page.goto: net::ERR_CONNECTION_RESET']) == 'ok', 'connexion réinitialisée non relancée'
+          assert run(['socket hang up'] * 3).startswith('échec') and len(calls) == 3, 'relances non bornées'
+          assert run(['Timeout 60000ms exceeded.']).startswith('échec') and len(calls) == 1, 'délai dépassé relancé'
+          assert run(['page.goto: net::ERR_EMPTY_RESPONSE']).startswith('échec') and len(calls) == 1, 'réponse vide relancée'
+          print('relances réseau : ok')
+          PY
+      # Images Docker : miroir d'abord, registre d'origine en repli, image présente gardée, échec
+      # franc (code 2) quand aucune source ne fournit l'image.
+      - name: docker-pull.sh passe par le miroir, se replie sur Docker Hub et échoue franchement
+        env:
+          DOCKER_PULL_DELAYS: "1"
+        run: |
+          out=$(bash checks/docker-pull.sh busybox:1.36.1) || { echo "$out"; exit 1; }
+          grep -q "tirée depuis mirror.gcr.io" <<< "$out" || { echo "$out"; echo "::error::miroir non utilisé"; exit 1; }
+          docker image inspect busybox:1.36.1 >/dev/null || { echo "::error::image non étiquetée sous son nom d'origine"; exit 1; }
+          out=$(bash checks/docker-pull.sh busybox:1.36.1) && grep -q "déjà présente" <<< "$out" || { echo "$out"; echo "::error::image présente retirée"; exit 1; }
+          out=$(DOCKER_PULL_MIRROR=127.0.0.1:9 bash checks/docker-pull.sh busybox:1.37.0) || { echo "$out"; exit 1; }
+          grep -q "tirée depuis son registre d'origine" <<< "$out" || { echo "$out"; echo "::error::repli sur le registre d'origine absent"; exit 1; }
+          rc=0; out=$(bash checks/docker-pull.sh parime-inexistant/image-absente:0 2>&1) || rc=$?
+          [ "$rc" = 2 ] && grep -q "^::error::image parime-inexistant/image-absente:0 indisponible" <<< "$out" \
+            || { echo "$out"; echo "::error::image introuvable acceptée (code $rc)"; exit 1; }
+
   analyses:
     name: Gitleaks, Trivy et langages CodeQL (secbad échoue, secgood passe)
     runs-on: ubuntu-latest

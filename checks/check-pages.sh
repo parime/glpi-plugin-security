@@ -71,6 +71,9 @@ if [ -n "$SHARD" ]; then
   EXC_ARG=()  # exceptions appliquées au rapport agrégé (check-pages-merge.sh)
 fi
 
+# Image Playwright tirée à part avec relances (docker-pull.sh) : une coupure de mcr.microsoft.com
+# (« connection reset by peer ») n'arrête plus la tranche du parcours.
+bash "$(dirname "$0")/docker-pull.sh" "$PLAYWRIGHT_IMAGE" || exit 1
 # Le navigateur partage le réseau du conteneur GLPI : http://localhost est GLPI lui-même.
 # Dossier courant /work : crawl-pages.py ne lit et n'écrit que dans son dossier de travail.
 MSYS_NO_PATHCONV=1 docker run --rm --network "container:$C" \
