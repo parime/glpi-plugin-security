@@ -35,8 +35,9 @@ console() { docker exec -u www-data "$C" sh -c "cd /var/www/glpi && php bin/cons
 # (dépendances comprises), puis mis en place d'un coup : la tâche cron du conteneur ne voit jamais
 # un plugin à moitié copié (sinon GLPI le désactive : « prerequisites are not matched »).
 STAGE=/var/www/glpi/.upgrade-stage/$KEY
+PREVIOUS=$STAGE.previous
 deploy() {
-  docker exec -u root "$C" sh -c "rm -rf $STAGE && mkdir -p $(dirname "$STAGE")"
+  docker exec -u root "$C" sh -c "rm -rf $STAGE $PREVIOUS && mkdir -p $(dirname "$STAGE")"
   docker cp "$1/." "$C:$STAGE"
   # Fichiers datés de maintenant : docker cp garde les dates d'origine, et l'OPcache (qui compare les
   # dates) servirait encore l'ancienne version d'un fichier daté pareil.
@@ -44,7 +45,10 @@ deploy() {
   if docker exec "$C" test -f "$STAGE/composer.json" && ! docker exec "$C" test -f "$STAGE/vendor/autoload.php"; then
     docker exec -u www-data "$C" sh -c "cd $STAGE && COMPOSER_HOME=/tmp/composer-home php /tmp/composer.phar install --no-dev --no-interaction --quiet"       || { echo "::error::composer install a échoué ($1)"; return 1; }
   fi
-  docker exec -u root "$C" sh -c "rm -rf $P && mv $STAGE $P && rmdir $(dirname "$STAGE")"
+  # Deux renommages, puis suppression de l'ancien dossier. « rm -rf » sur place laissait le plugin sans
+  # setup.php le temps d'effacer ses milliers de fichiers : la tâche cron qui passait à cet instant
+  # journalisait « Unable to load plugin information », d'où un échec passager.
+  docker exec -u root "$C" sh -c "{ [ ! -e $P ] || mv $P $PREVIOUS; } && mv $STAGE $P && rm -rf $PREVIOUS && rmdir $(dirname "$STAGE")"
 }
 snapshot() { docker exec -u www-data "$C" php /tmp/glpi-upgrade-checks.php snapshot "$KEY" "/tmp/upgrade-$1.json"; }
 # Base remise à son état d'avant le plugin : installation neuve et mise à jour partent du même GLPI.
