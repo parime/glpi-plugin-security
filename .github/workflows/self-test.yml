@@ -780,6 +780,45 @@ jobs:
           if bash "$S" "$d" monplugin; then echo "::error::racine autre que <root> acceptée"; exit 1; fi
           if bash "$S" "$d" 'mon/plugin'; then echo "::error::clé invalide acceptée"; exit 1; fi
 
+  changelog-entry:
+    name: Entrée de CHANGELOG en fragments (check-changelog-entry.sh, build_changelog.py)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+      # Script d'assemblage commun (copie de celui du modèle parime/glpi-plugin-template).
+      - name: tools/build_changelog.py (tests unitaires)
+        run: python3 -m unittest discover -s tools -p 'test_*.py' -v
+      - name: fragment, CHANGELOG.md, exemptions, oubli, fragment invalide
+        run: |
+          S="$PWD/checks/check-changelog-entry.sh"; T="$PWD/tools/build_changelog.py"
+          d=$(mktemp -d); cd "$d"; git init -q -b main .
+          g() { git -c user.name=ci -c user.email=ci@example.org "$@"; }
+          mkdir -p src tools changes/unreleased; cp "$T" tools/
+          printf '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-01-01\n\n### Fixed\n\n- x\n' > CHANGELOG.md
+          echo r > changes/unreleased/README.md; echo a > src/a.php; git add -A; g commit -qm base
+          n=0
+          pr() {
+            n=$((n + 1)); git checkout -q main; git checkout -q -b "b$n"
+            for f in "$@"; do mkdir -p "$(dirname "$f")"; case "$f" in
+              changes/unreleased/*-*.md) printf '### Added\n\n- Entrée.\n' > "$f" ;;
+              *) echo x >> "$f" ;; esac; done
+            git add -A; g commit -qm "c$n"; git checkout -q --detach main; g merge -q --no-ff "b$n" -m "m$n"
+          }
+          ok() { bash "$S" . HEAD^1 error "${AUTHOR:-dev}" || { echo "::error::$1 : accepté attendu"; exit 1; }; }
+          ko() { if bash "$S" . HEAD^1 error "${AUTHOR:-dev}"; then echo "::error::$1 : refus attendu"; exit 1; fi; }
+          pr src/a.php changes/unreleased/12-entree.md; ok "fragment seul"
+          pr src/a.php CHANGELOG.md; ok "CHANGELOG.md modifié (transition)"
+          pr locales/fr_FR.po .github/workflows/ci.yml; ok "traductions et CI seulement"
+          pr src/a.php; AUTHOR='dependabot[bot]' ok "PR d'un robot"
+          pr src/a.php; ko "aucune entrée"
+          pr src/a.php changes/unreleased/README.md; ko "README.md des fragments n'est pas une entrée"
+          pr src/a.php changes/unreleased/sous/13-x.md; ko "fragment dans un sous-dossier"
+          bash "$S" . HEAD^1 warning dev || { echo "::error::mode warning : code 0 attendu"; exit 1; }
+          pr src/a.php changes/unreleased/14-x.md; printf 'texte\n' > changes/unreleased/14-x.md
+          g commit -qam invalide; ko "fragment au format invalide"
+          bash "$S" . '' error dev && { echo "::error::hors PR, fragment invalide : refus attendu"; exit 1; }
+          rm changes/unreleased/14-x.md; g commit -qam ok; bash "$S" . '' error dev || { echo "::error::hors PR, rien à refuser"; exit 1; }
+
   exceptions-fragments:
     name: Exceptions en fragments (.glpi-security-exceptions.d)
     runs-on: ubuntu-latest
@@ -834,6 +873,6 @@ jobs:
         run: |
           f=.github/workflows/plugin-security.yml; ko=0
           grep -q "^  changes:$" .github/workflows/changes.yml || { echo "::error::job « changes » absent de .github/workflows/changes.yml"; ko=1; }
-          for j in changes semgrep translations typography colors navigation archive workflows charter entrypoints secrets dependencies codeql-languages codeql dependency-review runtime translated-assertions integration-language upgrade pages-shard pages; do grep -q "^  $j:$" "$f" || { echo "::error::job « $j » absent de $f"; ko=1; }; done
-          for i in heavy-paths navigation-mode tabs-mode pages-mode pages-shards upgrade-test integration-languages translated-assertions-mode security-ref; do grep -q "^      $i:$" "$f" || { echo "::error::entrée « $i » absente de $f"; ko=1; }; done
+          for j in changes semgrep translations typography colors navigation archive workflows charter changelog entrypoints secrets dependencies codeql-languages codeql dependency-review runtime translated-assertions integration-language upgrade pages-shard pages; do grep -q "^  $j:$" "$f" || { echo "::error::job « $j » absent de $f"; ko=1; }; done
+          for i in heavy-paths navigation-mode tabs-mode pages-mode pages-shards upgrade-test integration-languages translated-assertions-mode changelog-mode security-ref; do grep -q "^      $i:$" "$f" || { echo "::error::entrée « $i » absente de $f"; ko=1; }; done
           exit $ko
