@@ -25,6 +25,8 @@ Barres d'onglets des écrans du plugin (issue #34, mode propre --tabs-mode) : ba
 d'onglets (role=tablist, .nav-tabs, .nav-pills) du contenu, hors onglets des fiches du cœur :
   onglets-nombre  plus de 7 onglets visibles dans une barre
   onglets-lignes  barre sur plusieurs lignes à 1280 px de large
+  onglets-defilement  barre qui défile à 1280 px de large : des onglets sont hors de vue (issue #97 ;
+                  avertissement seulement, jamais bloquant, quel que soit --tabs-mode)
   onglets-role    barre sans role=tablist, ou onglet sans role=tab
   onglets-clavier onglet suivant inatteignable au clavier (Tab ou flèche droite)
   onglet-refuse   onglet vers une page refusée (403) au compte qui le voit
@@ -160,6 +162,10 @@ AXE_OPTIONS = {'runOnly': {'type': 'tag', 'values': ['wcag2a', 'wcag2aa', 'wcag2
 MAX_PAGES = 1500
 MAX_TABS = 7
 TABS_WIDTH = 1280
+# Écart ignoré (px) entre une barre et ses onglets : arrondis des largeurs, bordures.
+TABS_TOLERANCE = 2
+# Anomalies nouvelles, le temps de corriger tous les plugins : toujours en avertissement (issue #97).
+WARNING_ONLY = {'onglets-defilement'}
 # Page d'un module désactivé : message de GLPI ou du plugin (français et anglais).
 DISABLED = re.compile(r"(module|fonction(nalité)?|référentiel|feature|framework|connect(eur|or))[^.\n]{0,60}?"
                       r"(désactivé|desactive|inactif|disabled|not enabled|n'est pas activé)", re.I)
@@ -176,8 +182,27 @@ BARS = '''const root = document.querySelector("main#page") || document.body;
     // Barre sans onglet visible (masquée par un ancêtre, comme le panneau « Recherches enregistrées »
     // du cœur GLPI) : rien à compter ni à parcourir au clavier (issue #46).
     .filter(([b, visible]) => visible.length > 0);'''
-TAB_BARS_JS = '''() => { %s
+# Onglets hors de vue (issue #97) : la barre, ou un conteneur qui la coupe (overflow), est plus étroite que
+# son contenu, et un onglet dépasse vraiment de sa partie visible. Une marge ou un texte masqué qui
+# élargit seul le contenu ne compte pas, ni une barre repliée (hauteur ou largeur nulle), ni une page
+# qui n'a pas la largeur demandée.
+TAB_BARS_JS = '''({width, tolerance}) => { %s
+  const hidden = (bar, visible) => {
+    if (window.innerWidth !== width) return 0;
+    const boxes = [bar];
+    for (let p = bar.parentElement; p && p !== root.parentElement && p !== document.body; p = p.parentElement) {
+      if (getComputedStyle(p).overflowX !== 'visible') boxes.push(p);
+    }
+    if (boxes.some(b => b.clientWidth === 0 || b.clientHeight === 0)) return 0;
+    return Math.max(...boxes.map(b => {
+      if (b.scrollWidth - b.clientWidth <= tolerance) return 0;
+      const left = b.getBoundingClientRect().left + b.clientLeft;
+      return visible.filter(e => { const r = e.getBoundingClientRect();
+        return r.left < left - tolerance || r.right > left + b.clientWidth + tolerance; }).length;
+    }));
+  };
   return bars.map(([bar, visible]) => ({
+    hidden: hidden(bar, visible),
     role: bar.getAttribute('role') || '',
     label: (bar.getAttribute('aria-label') || visible.map(e => e.innerText.trim()).slice(0, 3).join(' | ')).slice(0, 80),
     count: visible.length,
@@ -475,7 +500,7 @@ class Crawler:
         try:
             pg.set_viewport_size({'width': TABS_WIDTH, 'height': 1000})
             pg.wait_for_timeout(100)
-            bars = pg.evaluate(TAB_BARS_JS)
+            bars = pg.evaluate(TAB_BARS_JS, {'width': TABS_WIDTH, 'tolerance': TABS_TOLERANCE})
         except Exception:
             bars = []
         for index, bar in enumerate(bars):
@@ -486,6 +511,10 @@ class Crawler:
             if bar['rows'] > 1:
                 bad.append(('onglets-lignes', pid, 'barre « %s » sur %d lignes à %d px de large (une seule ligne '
                             'attendue)' % (label, bar['rows'], TABS_WIDTH)))
+            if bar['hidden']:
+                bad.append(('onglets-defilement', pid, 'barre « %s » plus large que la page à %d px : %d onglet(s) '
+                            'hors de vue sur %d (libellés plus courts, ou écrans regroupés)'
+                            % (label, TABS_WIDTH, bar['hidden'], bar['count'])))
             if bar['role'] != 'tablist' or bar['noTabRole']:
                 detail = ('role de la barre : « %s »' % bar['role'] if bar['role'] != 'tablist'
                           else '%d onglet(s) sans role=tab' % bar['noTabRole'])
@@ -788,7 +817,7 @@ def verdict(results, args):
             if excused(kind, pid):
                 print('exception crawl %s %s (%s) : %s' % (kind, pid, login, msg))
                 continue
-            if kind.startswith('onglet') and args.tabs_mode == 'warning':
+            if kind in WARNING_ONLY or (kind.startswith('onglet') and args.tabs_mode == 'warning'):
                 print('::warning::crawl %s %s (%s) : %s' % (kind, pid, login, msg))
                 continue
             issues += 1

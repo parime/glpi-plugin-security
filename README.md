@@ -468,6 +468,7 @@ Anomalies, avec leur identifiant :
 | `perf` | Temps de réponse du serveur (requête envoyée, premier octet reçu) au-delà de `pages-max-ms` (3000 ms par défaut, `0` pour ne pas mesurer). Les cinq pages les plus lentes de chaque compte sont affichées |
 | `onglets-nombre` | Plus de 7 onglets visibles dans une barre d'un écran du plugin (issue #34) |
 | `onglets-lignes` | Barre d'onglets sur plusieurs lignes à 1280 px de large |
+| `onglets-defilement` | Barre d'onglets qui défile à 1280 px de large : des onglets sont hors de vue (issue #97). Avertissement seulement dans cette version, quel que soit `tabs-mode` : elle deviendra bloquante quand tous les plugins seront corrigés |
 | `onglets-role` | Barre sans `role="tablist"`, ou onglet sans `role="tab"` |
 | `onglets-clavier` | Le focus ne passe pas du premier onglet au suivant au clavier (Tab ou flèche droite) |
 | `onglet-refuse` | Onglet vers une page refusée (403) au compte qui le voit : un onglet que le profil ne peut pas ouvrir ne s'affiche pas |
@@ -475,8 +476,11 @@ Anomalies, avec leur identifiant :
 
 Barres d'onglets contrôlées : `role="tablist"`, `.nav-tabs`, `.nav-pills` du contenu des écrans
 `front/` du plugin, hors onglets des fiches du cœur (`data-glpi-ajax-content`, comptés par GLPI).
-Ces six anomalies suivent leur propre mode, `tabs-mode` (le même que les rubriques du contrôle
-statique), indépendant de `pages-mode`.
+Ces anomalies, sauf `onglets-defilement`, suivent leur propre mode, `tabs-mode` (le même que les
+rubriques du contrôle statique), indépendant de `pages-mode`. `onglets-defilement` compare la largeur
+de la barre, ou du conteneur qui la coupe, à celle de son contenu (2 px de tolérance) et ne compte
+que les onglets réellement hors de vue : ni barre masquée ou repliée, ni marge ou texte masqué seuls.
+Une exception justifiée retire l'avertissement (`crawl onglets-defilement front/x.php : raison`).
 
 #### Tranches parallèles (`pages-shards`, issue #45)
 
@@ -526,6 +530,8 @@ remplacement (`hidden.php`) et sa page de configuration rangée dans Assistance 
 secgood, la version correcte, passe. Depuis l'issue #34, secbad a aussi une barre de 9 onglets
 (`tabs.php`) sans rôles ARIA, sur plusieurs lignes, inatteignable au clavier, avec un onglet refusé
 au technicien et un onglet vers un module désactivé ; secgood, une barre de deux onglets correcte.
+Issue #97 : `tabs.php` a une seconde barre, qui défile ; les cas limites et le verdict (avertissement,
+tranches, exception) sont essayés sans GLPI par `python tests/crawl-tab-scroll.py` (Playwright requis).
 Issue #45 : secbad et secgood sont aussi parcourus en 2 tranches réunies, qui doivent donner les
 mêmes défauts et le même résultat (pages, anomalies) qu'un seul parcours ; une tranche manquante
 fait échouer l'agrégat.
