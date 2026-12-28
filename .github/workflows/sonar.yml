@@ -31,6 +31,16 @@
 #
 # Analyse automatique de SonarQube Cloud : à désactiver dans chaque projet (Administration,
 # Analysis Method), sinon l'analyse par la CI est refusée.
+#
+# Cliquet de couverture (checks/coverage-ratchet.py) : la couverture globale des lignes, tous
+# rapports clover fusionnés (unitaires et intégration), est comparée au seuil du plugin
+# (.github/coverage-baseline.txt, entrée coverage-baseline). Échec seulement sur une vraie baisse
+# (plus de 0,5 point sous le seuil, entrée coverage-tolerance) ; sur une PR, le seuil ne peut pas
+# descendre sous celui de la branche visée. Sans fichier de seuil, ou si des tests ont échoué ou
+# des rapports d'intégration manquent, il informe sans échouer. Le cliquet tourne aussi sans jeton
+# SonarQube Cloud (PR d'un fork, Dependabot) dès que le fichier de seuil existe. Résumé (couverture,
+# fichiers les moins couverts) dans le récapitulatif de l'exécution, valeur en artefact
+# « coverage-summary » (coverage.json, repris par le rapport qualité des versions).
 name: Analyse SonarQube Cloud
 
 on:
@@ -66,6 +76,22 @@ on:
         required: false
         type: string
         default: ''
+      coverage-baseline:
+        description: "Fichier du seuil de couverture (en %, ne fait que monter), relatif au dépôt ; absent : cliquet non appliqué"
+        required: false
+        type: string
+        default: .github/coverage-baseline.txt
+      coverage-tolerance:
+        description: "Baisse tolérée sous le seuil, en points de pourcentage"
+        required: false
+        type: string
+        default: '0.5'
+      security-ref:
+        description: Version des contrôles communs (étiquette de parime/glpi-plugin-security) qui fournit le cliquet
+        required: false
+        type: string
+        # À passer à la nouvelle étiquette dans le commit étiqueté (contrôlé par self-test.yml).
+        default: v1.16.1
     secrets:
       SONAR_TOKEN:
         description: Jeton d'analyse SonarQube Cloud (secret du dépôt du plugin)
@@ -91,16 +117,29 @@ jobs:
             echo "::notice title=SonarQube Cloud::secret SONAR_TOKEN absent (pas encore configuré, PR d'un fork ou de Dependabot) : analyse sautée."
           fi
 
-      # Historique complet : SonarQube Cloud s'en sert pour attribuer le nouveau code (blame).
+      # Historique complet : SonarQube Cloud s'en sert pour attribuer le nouveau code (blame), et le
+      # cliquet y lit le seuil de la branche visée par la PR.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
-        if: steps.token.outputs.present == 'true'
         with:
           fetch-depth: 0
           persist-credentials: false
 
+      # Couverture mesurée si SonarQube Cloud l'attend (jeton) ou si le cliquet s'applique (seuil).
+      - name: Couverture à mesurer
+        id: cov
+        env:
+          TOKEN_PRESENT: ${{ steps.token.outputs.present }}
+          BASELINE: ${{ inputs.coverage-baseline }}
+        run: |
+          if [ "$TOKEN_PRESENT" = true ] || [ -f "$BASELINE" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Tests unitaires présents
         id: unit
-        if: steps.token.outputs.present == 'true'
+        if: steps.cov.outputs.run == 'true'
         env:
           UNIT_COMMAND: ${{ inputs.unit-command }}
         run: |
@@ -133,17 +172,20 @@ jobs:
       # Un test unitaire en échec est déjà signalé par la CI du plugin : ici, il ne doit pas priver
       # SonarQube Cloud de l'analyse. Le rapport est transmis s'il a été produit.
       - name: Tests unitaires avec couverture (clover)
+        id: unittests
         if: steps.unit.outputs.run == 'true'
         env:
           UNIT_COMMAND: ${{ inputs.unit-command }}
         run: |
           mkdir -p .sonar-coverage
           cmd=${UNIT_COMMAND:-vendor/bin/phpunit tests/Unit}
-          bash -c "$cmd --coverage-clover .sonar-coverage/unit-clover.xml" \
-            || echo "::warning title=SonarQube Cloud::tests unitaires en échec, couverture partielle ou absente."
+          if ! bash -c "$cmd --coverage-clover .sonar-coverage/unit-clover.xml"; then
+            echo "::warning title=SonarQube Cloud::tests unitaires en échec, couverture partielle ou absente."
+            echo "failed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Rapports de couverture des tests d'intégration
-        if: steps.token.outputs.present == 'true' && inputs.coverage-artifacts != ''
+        if: steps.cov.outputs.run == 'true' && inputs.coverage-artifacts != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (SHA pinned)
         continue-on-error: true
         with:
@@ -152,10 +194,11 @@ jobs:
 
       - name: Liste des rapports clover
         id: reports
-        if: steps.token.outputs.present == 'true'
+        if: steps.cov.outputs.run == 'true'
         env:
           SOURCE_ROOT: ${{ inputs.coverage-source-root }}
           ORGANIZATION: ${{ inputs.organization }}
+          INTEGRATION_EXPECTED: ${{ inputs.coverage-artifacts != '' }}
         run: |
           mkdir -p .sonar-coverage
           # Noms fixes (integration-N.xml) : seuls des chemins connus arrivent dans les arguments.
@@ -168,7 +211,13 @@ jobs:
             fi
           done < <(find .sonar-coverage/integration -name '*.xml' -type f -print0 2>/dev/null)
           rm -rf .sonar-coverage/integration
+          # Rapports d'intégration attendus mais absents : couverture incomplète, cliquet indicatif.
+          if [ "$INTEGRATION_EXPECTED" = true ] && [ "$n" -eq 0 ]; then
+            echo "integration-missing=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Cliquet de couverture::aucun rapport de couverture des tests d'intégration : cliquet indicatif seulement."
+          fi
           paths=$(find .sonar-coverage -maxdepth 1 -name '*.xml' -type f | sort | paste -sd, -)
+          echo "paths=$paths" >> "$GITHUB_OUTPUT"
           echo "Rapports transmis : ${paths:-aucun}"
           args="-Dsonar.php.coverage.reportPaths=$paths"
           # Organisation : celle de sonar-project.properties, sauf si l'appel en donne une.
@@ -187,3 +236,42 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: ${{ steps.reports.outputs.args }}
+
+      # Après l'analyse, pour qu'une baisse de couverture ne prive pas SonarQube Cloud de ses
+      # résultats ; script de checks/ à la version security-ref (pas de rapport : rien à faire).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+        if: ${{ !cancelled() && steps.reports.outputs.paths != '' }}
+        with:
+          repository: parime/glpi-plugin-security
+          ref: ${{ inputs.security-ref }}
+          path: .glpi-plugin-security
+          persist-credentials: false
+
+      - name: Cliquet de couverture (couverture globale, seuil du dépôt)
+        if: ${{ !cancelled() && steps.reports.outputs.paths != '' }}
+        env:
+          REPORTS: ${{ steps.reports.outputs.paths }}
+          BASELINE: ${{ inputs.coverage-baseline }}
+          TOLERANCE: ${{ inputs.coverage-tolerance }}
+          UNIT_FAILED: ${{ steps.unittests.outputs.failed }}
+          INTEGRATION_MISSING: ${{ steps.reports.outputs.integration-missing }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          args=(--root . --baseline "$BASELINE" --tolerance "$TOLERANCE" --output-json coverage.json)
+          if [ "$UNIT_FAILED" = true ] || [ "$INTEGRATION_MISSING" = true ]; then
+            args+=(--incomplete)
+          fi
+          # PR : seuil de la branche visée, que celui de la PR ne peut pas abaisser.
+          if [ -n "$BASE_REF" ] && git show "origin/$BASE_REF:$BASELINE" > .previous-baseline 2>/dev/null; then
+            args+=(--previous-baseline .previous-baseline)
+          fi
+          IFS=, read -r -a reports <<< "$REPORTS"
+          python3 .glpi-plugin-security/checks/coverage-ratchet.py "${args[@]}" "${reports[@]}"
+
+      - name: Couverture mesurée (artefact coverage-summary)
+        if: ${{ !cancelled() && hashFiles('coverage.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (SHA pinned)
+        with:
+          name: coverage-summary
+          path: coverage.json
+          retention-days: 90

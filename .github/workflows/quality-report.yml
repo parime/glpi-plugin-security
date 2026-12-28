@@ -1,0 +1,106 @@
+# Rapport qualité joint à chaque version publiée d'un plugin (issue #62) : workflow réutilisable.
+#
+# Couverture et notes SonarQube Cloud, score OpenSSF Scorecard, niveau PHPStan, nombre de tests et
+# état des contrôles de la CI du commit publié (checks/quality-report.py). Le rapport est joint à la
+# release (rapport-qualite-<étiquette>.md) et son tableau ajouté à la fin des notes de version. Une
+# source indisponible est notée « non disponible » : ce job ne fait jamais échouer une publication
+# (continue-on-error côté appelant conseillé quand même).
+#
+# Dans release.yml du plugin, après le job qui crée la release :
+#
+#   quality-report:
+#     needs: release
+#     permissions:
+#       contents: write
+#       actions: read
+#       checks: read
+#     uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.16.1
+#     # with:
+#     #   sonar-branch: main          (branche analysée par SonarQube Cloud, main par défaut)
+name: Rapport qualité de la version
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Étiquette de la version ; vide (par défaut) : github.ref_name"
+        required: false
+        type: string
+        default: ''
+      sonar-branch:
+        description: Branche dont les mesures SonarQube Cloud sont reprises
+        required: false
+        type: string
+        default: main
+      security-ref:
+        description: Version des contrôles communs (étiquette de parime/glpi-plugin-security)
+        required: false
+        type: string
+        # À passer à la nouvelle étiquette dans le commit étiqueté (contrôlé par self-test.yml).
+        default: v1.16.1
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Rapport qualité joint à la version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      checks: read
+    steps:
+      - name: Étiquette
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          tag=${INPUT_TAG:-$REF_NAME}
+          case $tag in
+            v[0-9]*) ;;
+            *) echo "::error::étiquette de version attendue (vX.Y.Z), reçu : $tag"; exit 1 ;;
+          esac
+          case $tag in
+            *[!A-Za-z0-9._-]*) echo "::error::étiquette invalide : $tag"; exit 1 ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+        with:
+          repository: parime/glpi-plugin-security
+          ref: ${{ inputs.security-ref }}
+          path: .glpi-plugin-security
+          persist-credentials: false
+
+      - name: Rapport qualité
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          SONAR_BRANCH: ${{ inputs.sonar-branch }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          python3 .glpi-plugin-security/checks/quality-report.py "$GITHUB_REPOSITORY" "$TAG" "$sha" "$SONAR_BRANCH" \
+            > "rapport-qualite-$TAG.md"
+          cat "rapport-qualite-$TAG.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # Joint à la release, et tableau ajouté aux notes une seule fois (marqueur), même relancé.
+      - name: Rapport joint à la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh release upload "$TAG" "rapport-qualite-$TAG.md" --clobber -R "$GITHUB_REPOSITORY"
+          marker='<!-- rapport-qualite -->'
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          if grep -qF "$marker" notes.md; then
+            sed -i "/$marker/,\$d" notes.md
+          fi
+          { printf '\n%s\n' "$marker"; sed '1s/^# /## /' "rapport-qualite-$TAG.md"; } >> notes.md
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes.md
