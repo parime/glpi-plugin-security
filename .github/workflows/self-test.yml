@@ -26,6 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Une version publiée doit charger ses propres règles et scripts, pas ceux de la précédente
+      # (contrôlé dès la PR ; le contrôle suivant ne tourne qu'une fois l'étiquette posée).
+      - name: Version par défaut des workflows
+        run: sh tests/default-version.sh
       # Sur une étiquette vX.Y.Z, plugin-security.yml doit utiliser par défaut les scripts de cette même
       # version : sinon les plugins qui appellent @vX.Y.Z exécutent les contrôles de la version d'avant.
       - name: security-ref par défaut = étiquette publiée

@@ -16,7 +16,7 @@
 #     contents: read
 #   jobs:
 #     sonar:
-#       uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.18.1
+#       uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.18.3
 #       secrets:
 #         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 #       # with:
@@ -91,7 +91,7 @@ on:
         required: false
         type: string
         # À passer à la nouvelle étiquette dans le commit étiqueté (contrôlé par self-test.yml).
-        default: v1.18.1
+        default: v1.18.3
     secrets:
       SONAR_TOKEN:
         description: Jeton d'analyse SonarQube Cloud (secret du dépôt du plugin)

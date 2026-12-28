@@ -3,6 +3,14 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.18.3
+
+### Corrigé
+- Version par défaut des règles et des scripts (`security-ref`) : la v1.18.2 chargeait encore ceux de
+  la v1.18.1, sa correction de la règle Semgrep n'était donc pas appliquée. Utiliser la v1.18.3.
+- Nouveau contrôle de la CI du dépôt (`tests/default-version.sh`) : la version par défaut des workflows
+  et celle des exemples doivent être la dernière version du journal.
+
 ## v1.18.2
 
 ### Corrigé
