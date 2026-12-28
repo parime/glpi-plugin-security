@@ -588,7 +588,8 @@ La part mécanique de la [charte commune des plugins](https://github.com/parime/
   `vendor`, `node_modules`, `tests` et fichiers cachés comme `.github/`) : le bloc de `tools/HEADER`
   ou la ligne `SPDX-License-Identifier: GPL-3.0-or-later` ;
 - `README.md` (français) avec sa section « Réutilisation et citation », `README.en.md` avec
-  « Reuse and citation », `CHANGELOG.md` avec `## [Unreleased]` (Keep a Changelog) ;
+  « Reuse and citation », `CHANGELOG.md` avec `## [Unreleased]` (Keep a Changelog ; les entrées
+  des PR vont dans `changes/unreleased/`, voir plus bas) ;
 - lien vers `CHARTE.md` dans `AGENTS.md` et `README.md` ;
 - les 18 langues communes dans `locales/` : de_DE, en_GB, en_US, es_419, es_AR, es_CL, es_CO, es_EC,
   es_ES, es_MX, es_VE, fr_BE, fr_CA, fr_FR, it_IT, pl_PL, pt_BR, pt_PT.
@@ -599,6 +600,28 @@ mode bloquant avant ce changement. En v1.7.x et v1.8.x, le défaut était `warni
 échec). Un plugin en cours de mise en conformité (nouveau plugin repris d'un existant, par exemple)
 peut repasser temporairement en avertissement avec `charter-mode: warning` dans son `security.yml`,
 le temps d'une issue de mise en conformité ouverte dans son dépôt.
+
+### Entrée de CHANGELOG en fragments (`checks/check-changelog-entry.sh`)
+
+Deux PR ouvertes en même temps qui écrivent toutes deux sous `## [Unreleased]` de `CHANGELOG.md` se
+conflictent presque toujours. Chaque PR ajoute donc un **fragment** : un nouveau fichier
+`changes/unreleased/<issue>-<sujet>.md` (rubriques `### Added`, `### Fixed`... ou leurs noms
+français, puis les puces, au format du `CHANGELOG.md` du dépôt). À la publication,
+`tools/build_changelog.py --release <version> [AAAA-MM-JJ]` les range sous la nouvelle version,
+rubrique par rubrique, puis les supprime. Le script est commun : modèle dans
+[glpi-plugin-template](https://github.com/parime/glpi-plugin-template) (`tools/build_changelog.py`,
+avec ses tests), copie identique dans chaque plugin et ici.
+
+Le job `changelog` exige d'une pull request un fragment **ou** une modification de `CHANGELOG.md`
+(transition : les PR ouvertes avant les fragments passent), et vérifie le format des fragments
+(`build_changelog.py --check`) quand le plugin a le script. Exemptés, comme dans la CI officielle
+GLPI : PR ne touchant que `locales/` ou `.github/`, auteur robot (`[bot]`). Mode `changelog-mode` :
+`warning` par défaut, `error` pour un plugin qui désactive le contrôle de la CI officielle
+(`skip-changelog-check: true` de `glpi-project/plugin-ci-workflows`, qui ne cherche que
+« CHANGELOG » dans les noms de fichiers et refuserait une PR qui n'ajoute qu'un fragment).
+
+Fragments de ce dépôt : même dossier `changes/unreleased/` ; la PR de version lance
+`python3 tools/build_changelog.py --release vX.Y.Z` (titre `## vX.Y.Z`, format de ce journal).
 
 ### Analyses communes : secrets, dépendances, CodeQL (`checks/`, issue #25)
 
