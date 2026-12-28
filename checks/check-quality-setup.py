@@ -46,7 +46,7 @@ def main():
     root = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else '.')
     if root != base and not root.startswith(base + os.sep):
         warn(f'dossier hors du dépôt refusé : {root}')
-        return 0
+        return
     flows = workflows(root)
     problems = 0
 
@@ -80,8 +80,7 @@ def main():
 
     if problems == 0:
         print('Indicateurs de qualité en place (Scorecard, couverture, cliquet, rapport des versions).')
-    return 0
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    main()

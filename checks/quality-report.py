@@ -8,8 +8,10 @@
 # mesurée par la CI (artefact coverage-summary du job SonarQube Cloud) si elle est déjà disponible.
 # Une source indisponible donne « non disponible » : le rapport ne fait jamais échouer la version.
 #
-# Usage : quality-report.py <owner/dépôt> <étiquette> <commit> [branche SonarQube] > rapport.md
-#   (dans le dossier du dépôt extrait à l'étiquette ; GH_TOKEN pour gh api)
+# Usage : REPO=<owner/dépôt> TAG=<étiquette> SHA=<commit> [SONAR_BRANCH=main] quality-report.py > rapport.md
+#   (dans le dossier du dépôt extrait à l'étiquette ; GH_TOKEN pour gh api). Paramètres lus dans
+#   l'environnement et vérifiés (forme owner/dépôt, étiquette vX.Y.Z, SHA de 40 caractères) avant
+#   d'arriver dans les arguments de gh ou dans une adresse.
 import json
 import os
 import re
@@ -131,9 +133,24 @@ def rating(value):
     return RATING.get(value or '', value or NA)
 
 
+PARAMS = {
+    'REPO': r'[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*',
+    'TAG': r'v[0-9][A-Za-z0-9._-]*',
+    'SHA': r'[0-9a-f]{40}',
+    'SONAR_BRANCH': r'[A-Za-z0-9][A-Za-z0-9._/-]*',
+}
+
+
+def param(name, default=None):
+    value = os.environ.get(name, default)
+    if value is None or not re.fullmatch(PARAMS[name], value):
+        sys.exit(f'::error::quality-report : {name} absent ou invalide')
+    return value
+
+
 def main():
-    repo, tag, sha = sys.argv[1], sys.argv[2], sys.argv[3]
-    branch = sys.argv[4] if len(sys.argv) > 4 else 'main'
+    repo, tag, sha = param('REPO'), param('TAG'), param('SHA')
+    branch = param('SONAR_BRANCH', 'main')
     key, m = sonar(repo, branch)
     score = scorecard(repo)
     state = checks(repo, sha)

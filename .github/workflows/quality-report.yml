@@ -85,9 +85,8 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           SONAR_BRANCH: ${{ inputs.sonar-branch }}
         run: |
-          sha=$(git rev-parse HEAD)
-          python3 .glpi-plugin-security/checks/quality-report.py "$GITHUB_REPOSITORY" "$TAG" "$sha" "$SONAR_BRANCH" \
-            > "rapport-qualite-$TAG.md"
+          SHA=$(git rev-parse HEAD) REPO=$GITHUB_REPOSITORY \
+            python3 .glpi-plugin-security/checks/quality-report.py > "rapport-qualite-$TAG.md"
           cat "rapport-qualite-$TAG.md" >> "$GITHUB_STEP_SUMMARY"
 
       # Joint à la release, et tableau ajouté aux notes une seule fois (marqueur), même relancé.

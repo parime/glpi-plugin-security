@@ -22,6 +22,7 @@
 #           rapport-clover.xml...
 import argparse
 import json
+import math
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -34,11 +35,27 @@ def note(level, msg, file=None):
     print(f'::{level}{where} title=Cliquet de couverture::{msg}')
 
 
+def confined(path):
+    """Chemin réel d'un fichier du dossier de travail (dépôt), ou None s'il en sort.
+
+    Seuils, rapports et résultat restent dans le dossier courant (le dépôt dans la CI) : un chemin qui
+    en sort (.., lien symbolique, chemin absolu ailleurs) est refusé (SonarQube Cloud
+    pythonsecurity:S8707).
+    """
+    base = os.path.realpath(os.getcwd())
+    full = os.path.realpath(path)
+    if full.startswith(base + os.sep):
+        return full
+    note('warning', f'fichier hors du dossier de travail ignoré : {path}')
+    return None
+
+
 def read_baseline(path):
     """Seuil lu dans le fichier : le premier nombre hors commentaires, ou None."""
-    if not path or not os.path.isfile(path):
+    full = confined(path) if path else None
+    if not full or not os.path.isfile(full):
         return None
-    with open(path, encoding='utf-8') as fh:
+    with open(full, encoding='utf-8') as fh:
         for line in fh:
             line = line.strip()
             if not line or line.startswith('#'):
@@ -73,8 +90,11 @@ def merge(reports, root):
     files = {}
     read = 0
     for report in reports:
+        full = confined(report)
+        if full is None:
+            continue
         try:
-            tree = ET.parse(report)
+            tree = ET.parse(full)
         except (ET.ParseError, OSError) as exc:
             note('warning', f'rapport clover illisible ignoré ({report}) : {exc}')
             continue
@@ -126,15 +146,16 @@ def main():
           f' {read} rapport(s)).')
     summary.append(f'**{pct:.2f} %** des lignes exécutables couvertes ({covered}/{total}, '
                    f'{len(files)} fichiers, {read} rapport(s) fusionné(s)).')
-    if args.output_json:
-        with open(args.output_json, 'w', encoding='utf-8') as fh:
+    output = confined(args.output_json) if args.output_json else None
+    if output:
+        with open(output, 'w', encoding='utf-8') as fh:
             json.dump({'coverage': pct, 'covered': covered, 'lines': total, 'files': len(files),
                        'reports': read, 'complete': not args.incomplete}, fh)
 
     baseline = read_baseline(args.baseline)
     previous = read_baseline(args.previous_baseline) if args.previous_baseline else None
     summary.append('')
-    if baseline is not None and baseline != baseline:  # NaN : seuil illisible
+    if baseline is not None and math.isnan(baseline):  # seuil illisible
         status = 1
     elif baseline is None:
         note('notice', f'pas de seuil ({args.baseline}) : couverture mesurée {pct:.2f} %. Créer ce fichier'
@@ -144,7 +165,7 @@ def main():
     else:
         floor = baseline - args.tolerance
         summary.append(f'Seuil : {baseline:.2f} % (tolérance {args.tolerance:.2f} point).')
-        if previous is not None and previous == previous and baseline < previous:
+        if previous is not None and not math.isnan(previous) and baseline < previous:
             note('error', f'le seuil de couverture ne fait que monter : {baseline:.2f} % ici, '
                  f'{previous:.2f} % sur la branche visée.', args.baseline)
             summary.append(f'Seuil abaissé ({previous:.2f} % sur la branche visée) : refusé.')

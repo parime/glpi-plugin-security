@@ -466,8 +466,9 @@ jobs:
           r=checks/coverage-ratchet.py; c=tests/fixtures/coverage
           reports=("$c/unit-clover.xml" "$c/integration-clover.xml")
           ko() { echo "$out"; echo "::error::$1"; exit 1; }
-          b=$(mktemp); p=$(mktemp)
-          out=$(python3 $r --root /work/plugin --baseline /nonexistent "${reports[@]}") || ko "sans seuil, le cliquet ne doit pas échouer"
+          # Seuils dans le dépôt : le script refuse les fichiers hors du dossier de travail.
+          b=.cov-baseline; p=.cov-previous
+          out=$(python3 $r --root /work/plugin --baseline absent-baseline.txt "${reports[@]}") || ko "sans seuil, le cliquet ne doit pas échouer"
           grep -q "66.67 %" <<< "$out" || ko "fusion des rapports : 66,67 % attendus"
           grep -q "Créer ce fichier avec la valeur 66.6" <<< "$out" || ko "la valeur du seuil à créer n'est plus proposée"
           echo 67 > "$b"
@@ -482,7 +483,9 @@ jobs:
           grep -q "ne fait que monter" <<< "$out" || ko "le seuil abaissé n'est plus signalé"
           out=$(python3 $r --root /work/plugin --baseline "$b" "${reports[@]}") || ko "couverture au-dessus du seuil : pas d'échec"
           grep -q "relever le seuil à 66.6" <<< "$out" || ko "le relèvement du seuil n'est plus proposé"
-          out=$(python3 $r --root /work/plugin --baseline "$b" /nonexistent.xml) || ko "sans rapport exploitable : pas d'échec"
+          out=$(python3 $r --root /work/plugin --baseline "$b" absent.xml) || ko "sans rapport exploitable : pas d'échec"
+          out=$(python3 $r --root /work/plugin --baseline "$b" /etc/hostname "${reports[@]}") || ko "fichier hors du dépôt : ignoré sans échec"
+          grep -q "hors du dossier de travail ignoré : /etc/hostname" <<< "$out" || ko "un rapport hors du dépôt n'est plus refusé"
           out=$(python3 $r --root /work/plugin --baseline "$b" --output-json cov.json "${reports[@]}")
           python3 -c "import json; d=json.load(open('cov.json')); assert d['coverage'] == 66.67 and d['lines'] == 9, d" \
             || ko "coverage.json inattendu"
@@ -510,10 +513,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          out=$(python3 checks/quality-report.py parime/glpi-plugin-security v0.0.0 "$GITHUB_SHA" main)
+          out=$(REPO=parime/glpi-plugin-security TAG=v0.0.0 SHA=$GITHUB_SHA python3 checks/quality-report.py)
           echo "$out"
           grep -q "^# Rapport qualité de v0.0.0" <<< "$out" || { echo "::error::titre du rapport absent"; exit 1; }
           grep -q "| Contrôles de la CI sur ce commit |" <<< "$out" || { echo "::error::état des contrôles absent"; exit 1; }
+          if REPO='-x/y' TAG=v0.0.0 SHA=$GITHUB_SHA python3 checks/quality-report.py; then
+            echo "::error::un dépôt invalide doit être refusé"; exit 1
+          fi
 
   entrypoints:
     name: Points d'entrée, matrice d'accès et exigences marketplace (secbad échoue, secgood passe)
