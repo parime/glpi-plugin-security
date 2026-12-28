@@ -14,7 +14,7 @@
 #       contents: write
 #       actions: read
 #       checks: read
-#     uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.18.0
+#     uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.18.1
 #     # with:
 #     #   sonar-branch: main          (branche analysée par SonarQube Cloud, main par défaut)
 name: Rapport qualité de la version
@@ -37,7 +37,7 @@ on:
         required: false
         type: string
         # À passer à la nouvelle étiquette dans le commit étiqueté (contrôlé par self-test.yml).
-        default: v1.18.0
+        default: v1.18.1
 
 permissions:
   contents: read

@@ -3,6 +3,26 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.18.1
+
+### Ajouté
+- Entrées de CHANGELOG en fragments, commun à tous les plugins : une PR ajoute
+  `changes/unreleased/<issue>-<sujet>.md` au lieu de modifier `CHANGELOG.md` (deux PR ouvertes en
+  même temps ne se conflictent plus). Script d'assemblage commun `tools/build_changelog.py` (modèle
+  dans glpi-plugin-template, avec ses tests) : rubriques anglaises ou françaises fusionnées, ordre
+  par numéro, section de version créée ou complétée à la publication. Nouveau contrôle
+  `checks/check-changelog-entry.sh` (job `changelog`, entrée `changelog-mode`, `warning` par
+  défaut) : un fragment ou une modification de `CHANGELOG.md` (transition), format vérifié ;
+  exemptions de la CI officielle GLPI (PR de traductions ou de CI seulement, robots).
+
+### Supprimé
+- Fichiers Python compilés `checks/__pycache__/`, ajoutés par erreur au dépôt ; `.gitignore` les écarte.
+
+### Corrigé
+- Test de mise à jour : le dossier du plugin est remplacé par renommage, sans moment où il manque. La
+  tâche cron de GLPI pouvait passer pendant l'effacement de l'ancien dossier et journaliser « Unable to
+  load plugin information », ce qui rendait rouge une PR sans défaut (deux PR de GRC le 28/12/2026).
+
 ## v1.18.0
 
 ### Ajouté

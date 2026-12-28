@@ -672,7 +672,7 @@ permissions:
   contents: read
 jobs:
   sonar:
-    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.18.0
+    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.18.1
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 ```
@@ -733,7 +733,7 @@ jamais à cause du rapport.
       contents: write
       actions: read
       checks: read
-    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.18.0
+    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.18.1
 ```
 
 ## Indicateurs en place (`checks/check-quality-setup.py`, avertissements)
@@ -863,7 +863,7 @@ ne doit jamais passer pour un défaut du plugin ; à l'inverse, aucune relance n
   leurs propres conteneurs, en premier pas du job :
 
   ```yaml
-      - uses: parime/glpi-plugin-security/.github/actions/docker-pull@v1.18.0
+      - uses: parime/glpi-plugin-security/.github/actions/docker-pull@v1.18.1
         with:
           images: mariadb:11 glpi/glpi:12.0.1
   ```
