@@ -3,6 +3,15 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.18.2
+
+### Corrigé
+- Règle Semgrep `glpi-outgoing-http-without-url-allowlist` : dans un fichier de plus de 12 Ko environ,
+  l'expression régulière dépassait une limite interne, ne voyait plus l'appel à `Toolbox::isUrlSafe()`
+  et signalait des appels déjà contrôlés. Elle lit maintenant ligne par ligne ; un essai sur une classe
+  de 60 Ko (`tests/semgrep-large-class.sh`) vérifie qu'un appel contrôlé passe et qu'un appel non
+  contrôlé reste signalé.
+
 ## v1.18.1
 
 ### Ajouté

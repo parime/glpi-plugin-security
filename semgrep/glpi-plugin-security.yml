@@ -149,7 +149,7 @@ rules:
       - pattern-not: \Toolbox::callCurl($URL, $OPTS, $MSG, $ERR, true, ...)
       # Portée sûre : une classe (de sa déclaration à la suivante) ou le début du fichier jusqu'à la
       # première classe, qui appelle Toolbox::isUrlSafe( sur une ligne de code (pas un commentaire).
-      - pattern-not-regex: '(?sm)(?:\A|^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w+)(?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*?^(?![ \t]*(?:\*|//|#|/\*))(?:(?!//)[^\n])*?Toolbox::isUrlSafe\s*\((?:(?!^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w).)*'
+      - pattern-not-regex: '(?m)(?:\A(?![ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w)|^[ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w+)[^\n]*+(?:\n(?![ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w)(?!(?![ \t]*(?:\*|//|#|/\*))(?:(?!//)[^\n])*?Toolbox::isUrlSafe\s*\()[^\n]*+)*+\n(?![ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w)(?![ \t]*(?:\*|//|#|/\*))(?:(?!//)[^\n])*?Toolbox::isUrlSafe\s*\([^\n]*+(?:\n(?![ \t]*(?:(?:final|abstract|readonly)[ \t]+)*class[ \t]+\w)[^\n]*+)*+'
 
   # --- Revue de sécurité de la marketplace, grcmanager 2.11.0 (parime/glpi-iso27001-management#280) ---
 
