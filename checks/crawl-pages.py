@@ -61,6 +61,7 @@ import json
 import os
 import re
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 from urllib.parse import urljoin, urlsplit
 
@@ -257,6 +258,36 @@ def load_exceptions(path):
     return out
 
 
+# Erreurs réseau passagères entre Chromium et le GLPI du conteneur (« socket hang up » : Apache a
+# fermé une connexion gardée ouverte pendant la requête). Seules elles sont relancées, au plus
+# NET_TRIES fois et en le signalant ; un code HTTP, un délai dépassé, une page blanche ou une erreur
+# de page restent des anomalies, et une coupure qui se répète finit en anomalie comme avant.
+NET_ERR = re.compile(r'socket hang up|ECONNRESET|ECONNREFUSED|EPIPE'
+                     r'|net::ERR_(?:CONNECTION_RESET|CONNECTION_CLOSED|CONNECTION_REFUSED)')
+NET_TRIES = 3
+
+
+def net_retry(call, what):
+    """Appelle call() et le relance seulement sur une erreur réseau passagère (NET_ERR)."""
+    for attempt in range(1, NET_TRIES + 1):
+        try:
+            return call()
+        except Exception as exc:
+            first = str(exc).splitlines()[0] if str(exc) else repr(exc)
+            if attempt == NET_TRIES or not NET_ERR.search(first):
+                raise
+            print('erreur réseau passagère sur %s (%s) : essai %d/%d' % (what, first[:120], attempt + 1, NET_TRIES))
+            time.sleep(attempt)
+
+
+def req_get(pg, url, **kwargs):
+    return net_retry(lambda: pg.request.get(url, **kwargs), url)
+
+
+def goto(pg, url, **kwargs):
+    return net_retry(lambda: pg.goto(url, **kwargs), url)
+
+
 def park_mouse(pg):
     """Souris hors de la page après un clic (GRC #1149).
 
@@ -340,7 +371,7 @@ class Crawler:
     def light(self, pg, name):
         """Page d'une autre tranche : seulement demandée, pour en lire les liens (None si erreur)."""
         try:
-            r = pg.request.get(self.base + '/' + name, timeout=60000)
+            r = req_get(pg, self.base + '/' + name, timeout=60000)
             if r.status >= 400:
                 return None
             if 'html' not in (r.headers.get('content-type', '') or 'text/html'):
@@ -350,7 +381,7 @@ class Crawler:
             return None
 
     def open(self, pg, name, click_tabs):
-        r = pg.goto(self.base + '/' + name, wait_until='load')
+        r = goto(pg, self.base + '/' + name, wait_until='load')
         if self.shards > 1:
             try:
                 self.raw = r.text() if r else ''
@@ -430,7 +461,7 @@ class Crawler:
             m = re.search(r'_glpi_tab=([^&]+)', url)
             tid = 'tab:' + (m.group(1) if m else url)
             try:
-                r = pg.request.get(urljoin(pg.url, url), headers={'X-Requested-With': 'XMLHttpRequest'}, timeout=60000)
+                r = req_get(pg, urljoin(pg.url, url), headers={'X-Requested-With': 'XMLHttpRequest'}, timeout=60000)
                 st, body = r.status, r.text()
             except Exception as exc:
                 bad.append(('tab', tid, str(exc).splitlines()[0][:120]))
@@ -491,7 +522,7 @@ class Crawler:
         for pid, label, rel in tablinks:
             if rel not in status:
                 try:
-                    r = pg.request.get(self.base + '/' + rel, timeout=60000)
+                    r = req_get(pg, self.base + '/' + rel, timeout=60000)
                     status[rel] = r.status
                     disabled[rel] = bool(DISABLED.search(re.sub(r'<[^>]+>', ' ', r.text())))
                 except Exception:
@@ -509,7 +540,7 @@ class Crawler:
         pg.set_default_timeout(60000)
         bad, timings, screens = [], [], set()
         try:
-            pg.goto(self.base + '/index.php')
+            goto(pg, self.base + '/index.php')
             pg.fill('input[name="login_name"]', login)
             pg.fill('input[type="password"]', password)
             pg.click('button[type="submit"]')
@@ -531,7 +562,7 @@ class Crawler:
             dialog.dismiss()
 
         pg.on('dialog', on_dialog)
-        pg.goto(self.base + '/front/central.php', wait_until='load')
+        goto(pg, self.base + '/front/central.php', wait_until='load')
         menu = self.links(pg, MENU)
         if admin:
             menu += [p for p in self.menu if p not in menu]
@@ -662,14 +693,14 @@ class Crawler:
         pg = ctx.new_page()
         base = set()
         try:
-            pg.goto(self.base + '/index.php')
+            goto(pg, self.base + '/index.php')
             pg.fill('input[name="login_name"]', login)
             pg.fill('input[type="password"]', password)
             pg.click('button[type="submit"]')
             pg.wait_for_load_state('load')
             park_mouse(pg)
             for page in AXE_REFERENCE:
-                pg.goto(self.base + '/' + page, wait_until='load')
+                goto(pg, self.base + '/' + page, wait_until='load')
                 base |= self.run_axe(pg)
         except Exception as exc:
             print('référence axe-core : %s' % str(exc).splitlines()[0][:160])

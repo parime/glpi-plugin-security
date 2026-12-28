@@ -1,0 +1,22 @@
+name: Images Docker avec miroir et relances
+description: >-
+  Tire les images Docker d'un job avant leur premier « docker run » ou « docker create » :
+  mirror.gcr.io (miroir public de Docker Hub) d'abord pour les images de Docker Hub, puis le
+  registre d'origine, avec relances bornées (checks/docker-pull.sh). Évite de relancer un job
+  entier pour une réponse 502 ou une limite de débit de Docker Hub. Échoue si une image reste
+  introuvable : aucun échec réel n'est masqué.
+inputs:
+  images:
+    description: Images à tirer, séparées par des espaces ou des retours à la ligne (ex. « mariadb:11 glpi/glpi:12.0.1 »).
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Tire les images Docker
+      shell: bash
+      env:
+        IMAGES: ${{ inputs.images }}
+      # Découpage volontaire de la liste en mots (une image par mot).
+      run: |
+        # shellcheck disable=SC2086
+        bash "$GITHUB_ACTION_PATH/../../../checks/docker-pull.sh" $IMAGES

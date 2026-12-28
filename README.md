@@ -672,7 +672,7 @@ permissions:
   contents: read
 jobs:
   sonar:
-    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.17.0
+    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.18.0
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 ```
@@ -733,7 +733,7 @@ jamais à cause du rapport.
       contents: write
       actions: read
       checks: read
-    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.17.0
+    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.18.0
 ```
 
 ## Indicateurs en place (`checks/check-quality-setup.py`, avertissements)
@@ -846,6 +846,34 @@ jobs:
   même (et le job reste rouge).
 - Pas de `paths-ignore` dans le déclencheur du workflow appelant : un workflow qui ne démarre pas
   laisse un contrôle exigé « en attente » pour toujours.
+
+## Échecs passagers de la CI : images Docker, téléchargements, réseau du parcours
+
+Une coupure d'un service extérieur ne doit pas coûter la relance d'un job de 15 à 30 minutes, et
+ne doit jamais passer pour un défaut du plugin ; à l'inverse, aucune relance ne masque un vrai échec.
+
+- **Images Docker** (`checks/docker-pull.sh`) : chaque image est tirée avant son premier
+  `docker run`, d'abord depuis `mirror.gcr.io` (miroir public de Docker Hub tenu par Google, mêmes
+  images et mêmes empreintes, sans limite de débit) pour les images de Docker Hub, puis depuis le
+  registre d'origine, jusqu'à 4 essais espacés (5, 15, 30 s). Une image épinglée par empreinte
+  (`@sha256:`) vient toujours de son registre d'origine. Image introuvable partout : échec (code 2).
+  Utilisé par `start-glpi.sh` (MariaDB et GLPI), `check-pages.sh` (Playwright) et
+  `check-dependencies.sh` (Trivy).
+- **Dans la CI propre du plugin** : l'action `docker-pull` fait de même pour les jobs qui lancent
+  leurs propres conteneurs, en premier pas du job :
+
+  ```yaml
+      - uses: parime/glpi-plugin-security/.github/actions/docker-pull@v1.18.0
+        with:
+          images: mariadb:11 glpi/glpi:12.0.1
+  ```
+- **Composer** (`start-glpi.sh`) : téléchargement de `composer.phar` relancé jusqu'à 4 fois, fichier
+  vérifié par `composer.phar --version`.
+- **axe-core** (`checks/fetch-axe.sh`, v1.16.1) : plusieurs sources officielles, empreinte vérifiée.
+- **Parcours des pages** (`checks/crawl-pages.py`) : une requête coupée par une erreur réseau
+  passagère (« socket hang up », `ECONNRESET`, `net::ERR_CONNECTION_RESET`) est relancée au plus
+  deux fois, en le signalant dans le journal. Un code HTTP, un délai dépassé, une réponse vide ou une
+  erreur de page restent des anomalies dès le premier essai, et une coupure répétée aussi.
 
 ## Exceptions justifiées
 

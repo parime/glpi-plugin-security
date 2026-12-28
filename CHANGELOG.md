@@ -3,6 +3,23 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.18.0
+
+### Ajouté
+- Échecs passagers de la CI (images Docker, téléchargements, réseau du parcours), qui coûtaient
+  chacun la relance d'un job de 15 à 30 minutes :
+  - `checks/docker-pull.sh` : images tirées depuis `mirror.gcr.io` (miroir public de Docker Hub)
+    puis depuis leur registre d'origine, jusqu'à 4 essais espacés ; échec franc (code 2) si l'image
+    reste introuvable. Branché dans `start-glpi.sh` (MariaDB, GLPI), `check-pages.sh` (Playwright,
+    coupures de mcr.microsoft.com) et `check-dependencies.sh` (Trivy) ;
+  - action composite `.github/actions/docker-pull` pour les jobs Docker de la CI propre des plugins ;
+  - `checks/crawl-pages.py` : relance bornée (3 essais) des seules erreurs réseau passagères
+    (« socket hang up », `ECONNRESET`, `net::ERR_CONNECTION_RESET`), signalée dans le journal ; un
+    code HTTP, un délai dépassé ou une réponse vide restent des anomalies.
+
+### Modifié
+- `start-glpi.sh` : téléchargement de Composer relancé jusqu'à 4 fois et vérifié.
+
 ## v1.17.0
 
 ### Ajouté

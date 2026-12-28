@@ -6,6 +6,9 @@ set -euo pipefail
 IMAGE=${1:-glpi/glpi:11.0.11}
 C=${GLPI_CONTAINER:-glpisec} DB=${GLPI_DB_CONTAINER:-glpisec-db}
 
+# Images tirées d'abord, par mirror.gcr.io puis Docker Hub, avec relances (docker-pull.sh) : une
+# réponse 502 ou une limite de débit de Docker Hub ne fait plus échouer le job.
+bash "$(dirname "$0")/docker-pull.sh" mariadb:11 "$IMAGE" || exit 1
 docker network create "$C" >/dev/null
 docker run -d --name "$DB" --network "$C" \
   -e MARIADB_ROOT_PASSWORD=glpi -e MARIADB_DATABASE=glpidb -e MARIADB_USER=glpi -e MARIADB_PASSWORD=glpi \
@@ -31,5 +34,16 @@ for _ in $(seq 1 12); do
   docker exec "$C" php bin/console database:update --force --no-interaction >/dev/null 2>&1 && break
   sleep 5
 done
-docker exec "$C" sh -c 'cd /tmp && php -r "copy(\"https://getcomposer.org/download/latest-stable/composer.phar\", \"composer.phar\");"'
+# Composer : jusqu'à 4 essais espacés (getcomposer.org indisponible quelques secondes), fichier
+# vérifié par « php composer.phar --version » ; échec franc si aucun essai n'aboutit.
+composer_ok=0
+for delay in 5 15 30 0; do
+  if docker exec "$C" sh -c 'cd /tmp && rm -f composer.phar && php -r "copy(\"https://getcomposer.org/download/latest-stable/composer.phar\", \"composer.phar\");" && php composer.phar --version >/dev/null'; then
+    composer_ok=1; break
+  fi
+  [ "$delay" = 0 ] && break
+  echo "::warning::téléchargement de Composer en échec, nouvel essai dans ${delay} s"
+  sleep "$delay"
+done
+[ "$composer_ok" = 1 ] || { echo "::error::Composer indisponible (getcomposer.org) après 4 essais : relancer le job"; exit 1; }
 echo "GLPI prêt ($IMAGE)"
