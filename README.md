@@ -649,7 +649,7 @@ permissions:
   contents: read
 jobs:
   sonar:
-    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.16.1
+    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.17.0
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 ```
@@ -710,7 +710,7 @@ jamais à cause du rapport.
       contents: write
       actions: read
       checks: read
-    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.16.1
+    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.17.0
 ```
 
 ## Indicateurs en place (`checks/check-quality-setup.py`, avertissements)
