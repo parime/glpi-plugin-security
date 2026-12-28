@@ -33,7 +33,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          for f in .github/workflows/plugin-security.yml .github/workflows/changes.yml; do
+          for f in .github/workflows/plugin-security.yml .github/workflows/changes.yml .github/workflows/sonar.yml .github/workflows/quality-report.yml; do
             default=$(awk '/security-ref:/{f=1} f && /default:/{print $2; exit}' "$f")
             if [ "$default" != "$TAG" ]; then
               echo "::error::security-ref vaut $default par défaut dans $f, l'étiquette est $TAG"
@@ -431,6 +431,95 @@ jobs:
           out=$(python3 checks/check-readme-badges.py "$d")
           grep -q "badge traduction Weblate" <<< "$out" \
             || { echo "$out"; echo "::error::le badge Weblate plus bas dans le README n'est plus signalé"; exit 1; }
+
+      - name: Badges du README (PHPStan au niveau de la configuration, Scorecard obligatoire)
+        run: |
+          d=tests/fixtures/readme-phpstan; mkdir -p "$d"; cp tests/fixtures/secgood/setup.php tests/fixtures/secgood/README.md "$d/"
+          printf 'parameters:\n    level: 6\n' > "$d/phpstan.neon"
+          out=$(python3 checks/check-readme-badges.py "$d")
+          grep -q "absents de la ligne qui suit le titre : niveau PHPStan" <<< "$out" \
+            || { echo "$out"; echo "::error::le badge PHPStan manquant n'est plus signalé"; exit 1; }
+          b='[![PHPStan niveau 5](https://img.shields.io/badge/PHPStan-niveau%205-brightgreen)](phpstan.neon) '
+          sed -i "3s|\[!\[Barrière|${b}[![Barrière|" "$d/README.md"
+          out=$(python3 checks/check-readme-badges.py "$d")
+          grep -q "le badge PHPStan doit afficher le niveau de la configuration (6)" <<< "$out" \
+            || { echo "$out"; echo "::error::un badge PHPStan au mauvais niveau n'est plus signalé"; exit 1; }
+          sed -i '3s/niveau%205/niveau%206/' "$d/README.md"
+          out=$(python3 checks/check-readme-badges.py "$d")
+          if grep -q "::warning" <<< "$out"; then
+            echo "$out"; echo "::error::badge PHPStan au bon niveau et à sa place : aucun avertissement attendu"; exit 1
+          fi
+          sed -i '3s| \[!\[OpenSSF Scorecard\][^ ]*||' "$d/README.md"
+          out=$(python3 checks/check-readme-badges.py "$d")
+          grep -q "absents de la ligne qui suit le titre : OpenSSF Scorecard" <<< "$out" \
+            || { echo "$out"; echo "::error::le badge OpenSSF Scorecard manquant n'est plus signalé"; exit 1; }
+
+  quality:
+    name: Indicateurs de qualité (cliquet de couverture, Scorecard, rapport des versions)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+      # Rapports clover de tests/fixtures/coverage (chemins sous /work/plugin) : 6 lignes couvertes
+      # sur 9 une fois fusionnés (66,67 %), vendor/ et fichiers hors du dépôt écartés.
+      - name: Cliquet de couverture (fusion, seuil, tolérance, seuil qui ne fait que monter)
+        run: |
+          r=checks/coverage-ratchet.py; c=tests/fixtures/coverage
+          reports=("$c/unit-clover.xml" "$c/integration-clover.xml")
+          ko() { echo "$out"; echo "::error::$1"; exit 1; }
+          # Seuils dans le dépôt : le script refuse les fichiers hors du dossier de travail.
+          b=.cov-baseline; p=.cov-previous
+          out=$(python3 $r --root /work/plugin --baseline absent-baseline.txt "${reports[@]}") || ko "sans seuil, le cliquet ne doit pas échouer"
+          grep -q "66.67 %" <<< "$out" || ko "fusion des rapports : 66,67 % attendus"
+          grep -q "Créer ce fichier avec la valeur 66.6" <<< "$out" || ko "la valeur du seuil à créer n'est plus proposée"
+          echo 67 > "$b"
+          out=$(python3 $r --root /work/plugin --baseline "$b" "${reports[@]}") || ko "baisse de 0,33 point (dans la tolérance) : pas d'échec attendu"
+          printf '# commentaire\n70,0\n' > "$b"
+          if out=$(python3 $r --root /work/plugin --baseline "$b" "${reports[@]}"); then ko "baisse réelle (70 -> 66,67) : échec attendu"; fi
+          grep -q "::error.*couverture en baisse" <<< "$out" || ko "la baisse n'est plus annotée"
+          out=$(python3 $r --root /work/plugin --baseline "$b" --incomplete "${reports[@]}") || ko "rapports incomplets : pas d'échec attendu"
+          if out=$(python3 $r --root /work/plugin --baseline "$b" "$c/unit-clover.xml"); then ko "rapport unitaire seul (20 %) : échec attendu"; fi
+          echo 60 > "$b"; echo 65 > "$p"
+          if out=$(python3 $r --root /work/plugin --baseline "$b" --previous-baseline "$p" "${reports[@]}"); then ko "seuil abaissé (65 -> 60) : échec attendu"; fi
+          grep -q "ne fait que monter" <<< "$out" || ko "le seuil abaissé n'est plus signalé"
+          out=$(python3 $r --root /work/plugin --baseline "$b" "${reports[@]}") || ko "couverture au-dessus du seuil : pas d'échec"
+          grep -q "relever le seuil à 66.6" <<< "$out" || ko "le relèvement du seuil n'est plus proposé"
+          out=$(python3 $r --root /work/plugin --baseline "$b" absent.xml) || ko "sans rapport exploitable : pas d'échec"
+          out=$(python3 $r --root /work/plugin --baseline "$b" /etc/hostname "${reports[@]}") || ko "fichier hors du dépôt : ignoré sans échec"
+          grep -q "hors du dossier de travail ignoré : /etc/hostname" <<< "$out" || ko "un rapport hors du dépôt n'est plus refusé"
+          out=$(python3 $r --root /work/plugin --baseline "$b" --output-json cov.json "${reports[@]}")
+          python3 -c "import json; d=json.load(open('cov.json')); assert d['coverage'] == 66.67 and d['lines'] == 9, d" \
+            || ko "coverage.json inattendu"
+      - name: Indicateurs en place (secbad avertit, dépôt conforme silencieux, jamais bloquant)
+        run: |
+          ko() { echo "$out"; echo "::error::$1"; exit 1; }
+          out=$(python3 checks/check-quality-setup.py tests/fixtures/secbad) || ko "le contrôle ne doit jamais échouer"
+          grep -q "OpenSSF Scorecard absent" <<< "$out" || ko "Scorecard absent n'est plus signalé"
+          grep -q "seuil du cliquet de couverture absent" <<< "$out" || ko "seuil absent n'est plus signalé"
+          d=tests/fixtures/quality-ok; mkdir -p "$d/.github/workflows"
+          cp tests/fixtures/secgood/setup.php "$d/"
+          cp .github/workflows/scorecard.yml "$d/.github/workflows/"
+          printf 'jobs:\n  sonar:\n    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1\n' > "$d/.github/workflows/ci.yml"
+          printf 'jobs:\n  q:\n    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1\n' > "$d/.github/workflows/release.yml"
+          printf '# seuil\n91.4\n' > "$d/.github/coverage-baseline.txt"
+          out=$(python3 checks/check-quality-setup.py "$d")
+          if grep -q "::warning" <<< "$out"; then ko "dépôt conforme : aucun avertissement attendu"; fi
+          printf 'abc\n' > "$d/.github/coverage-baseline.txt"
+          out=$(python3 checks/check-quality-setup.py "$d")
+          grep -q "seuil du cliquet de couverture illisible" <<< "$out" || ko "seuil illisible non signalé"
+          # Ce dépôt lui-même (pas un plugin) : Scorecard en place.
+          out=$(python3 checks/check-quality-setup.py .)
+          if grep -q "::warning" <<< "$out"; then ko "ce dépôt doit avoir OpenSSF Scorecard"; fi
+      - name: Rapport qualité (sources indisponibles notées, jamais d'échec)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out=$(REPO=parime/glpi-plugin-security TAG=v0.0.0 SHA=$GITHUB_SHA python3 checks/quality-report.py)
+          echo "$out"
+          grep -q "^# Rapport qualité de v0.0.0" <<< "$out" || { echo "::error::titre du rapport absent"; exit 1; }
+          grep -q "| Contrôles de la CI sur ce commit |" <<< "$out" || { echo "::error::état des contrôles absent"; exit 1; }
+          if REPO='-x/y' TAG=v0.0.0 SHA=$GITHUB_SHA python3 checks/quality-report.py; then
+            echo "::error::un dépôt invalide doit être refusé"; exit 1
+          fi
 
   entrypoints:
     name: Points d'entrée, matrice d'accès et exigences marketplace (secbad échoue, secgood passe)

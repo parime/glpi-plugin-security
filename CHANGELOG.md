@@ -3,6 +3,39 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.17.0
+
+### Ajouté
+- Cliquet de couverture des tests (issue #62, `checks/coverage-ratchet.py`, job SonarQube Cloud de
+  `sonar.yml`) : les rapports clover (tests unitaires et d'intégration, GLPI 11 et 12) sont
+  fusionnés ligne par ligne et la couverture globale est comparée au seuil du plugin,
+  `.github/coverage-baseline.txt` (entrées `coverage-baseline` et `coverage-tolerance`). Échec
+  seulement quand la couverture passe plus de 0,5 point sous le seuil ; sur une PR, le seuil ne peut
+  pas descendre sous celui de la branche visée ; quand la couverture le dépasse d'un point, un avis
+  donne la valeur à inscrire. Sans fichier de seuil, avec des tests unitaires en échec ou sans
+  rapport d'intégration attendu : avis seulement, jamais d'échec. Le cliquet tourne aussi sans jeton
+  SonarQube Cloud (PR d'un fork, Dependabot) dès que le seuil existe. Résumé de l'exécution
+  (pourcentage, dix fichiers les moins couverts) et artefact `coverage-summary`. Nouvelle entrée
+  `security-ref` de `sonar.yml` (version du script).
+- OpenSSF Scorecard : `.github/workflows/scorecard.yml`, copie de référence à reprendre telle quelle
+  dans chaque dépôt (l'API de Scorecard exige, pour publier le score et le badge, que le workflow
+  soit dans le dépôt noté : un workflow réutilisable n'est pas possible).
+- Rapport qualité de chaque version : workflow réutilisable `quality-report.yml` et
+  `checks/quality-report.py`, appelés par `release.yml` des plugins. Couverture (CI et SonarQube
+  Cloud), barrière qualité, notes, vulnérabilités, bogues, points à revoir, code dupliqué, niveau
+  PHPStan, nombre de méthodes de test, score Scorecard et état des contrôles du commit publié,
+  joints à la release (`rapport-qualite-<étiquette>.md`) et ajoutés à ses notes. Une source
+  indisponible est notée « non disponible », sans faire échouer la publication.
+- `checks/check-quality-setup.py` (job « Charte commune », avertissements) : Scorecard présent,
+  appel de `sonar.yml`, seuil du cliquet lisible, rapport qualité appelé par `release.yml`. L'audit
+  hebdomadaire signale aussi les plugins sans Scorecard ou sans seuil de couverture.
+
+### Modifié
+- Jeu commun de badges du README (`checks/check-readme-badges.py`) : badge du niveau PHPStan (après
+  les téléchargements, obligatoire dès qu'une configuration `phpstan.neon(.dist)` existe, et au
+  niveau de cette configuration) et badge OpenSSF Scorecard (en dernier, obligatoire). Toujours des
+  avertissements seulement. Le motif du badge PHP minimal ne confond plus PHP et PHPStan.
+
 ## v1.16.1
 
 ### Corrigé

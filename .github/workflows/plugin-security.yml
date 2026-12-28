@@ -47,7 +47,7 @@ on:
         required: false
         type: string
         # À passer à la nouvelle étiquette dans le commit étiqueté (contrôlé par self-test.yml).
-        default: v1.16.1
+        default: v1.17.0
       charter-mode:
         description: "Charte commune : error (bloquant, par défaut depuis v1.9.0) ou warning (avertissements)"
         required: false
@@ -315,6 +315,10 @@ jobs:
       # Jeu commun de badges du README (charte section 10, issue #62) : avertissements seulement.
       - name: Badges du README (jeu commun, ordre)
         run: python3 .glpi-plugin-security/checks/check-readme-badges.py .
+      # OpenSSF Scorecard, couverture SonarQube Cloud, seuil du cliquet de couverture, rapport qualité
+      # des versions (charte section 7, issue #62) : avertissements seulement.
+      - name: Indicateurs de qualité (Scorecard, cliquet de couverture, rapport des versions)
+        run: python3 .glpi-plugin-security/checks/check-quality-setup.py .
       # Léger, donc aussi sur une PR de documentation seule (fiche du catalogue modifiée).
       - name: Fiche du catalogue bien formée (<clé>.xml, xmllint)
         env:

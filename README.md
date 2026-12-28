@@ -1,6 +1,6 @@
 # glpi-plugin-security
 
-[![Licence: GPLv3](https://img.shields.io/badge/licence-GPLv3-blue)](LICENSE) [![CI](https://img.shields.io/github/actions/workflow/status/parime/glpi-plugin-security/self-test.yml?branch=main&label=CI)](https://github.com/parime/glpi-plugin-security/actions/workflows/self-test.yml) [![Version](https://img.shields.io/github/v/release/parime/glpi-plugin-security?label=version)](https://github.com/parime/glpi-plugin-security/releases/latest) [![Barrière qualité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Couverture](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=coverage)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Sécurité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Fiabilité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Maintenabilité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security)
+[![Licence: GPLv3](https://img.shields.io/badge/licence-GPLv3-blue)](LICENSE) [![CI](https://img.shields.io/github/actions/workflow/status/parime/glpi-plugin-security/self-test.yml?branch=main&label=CI)](https://github.com/parime/glpi-plugin-security/actions/workflows/self-test.yml) [![Version](https://img.shields.io/github/v/release/parime/glpi-plugin-security?label=version)](https://github.com/parime/glpi-plugin-security/releases/latest) [![Barrière qualité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Couverture](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=coverage)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Sécurité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Fiabilité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![Maintenabilité](https://sonarcloud.io/api/project_badges/measure?project=parime_glpi-plugin-security&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=parime_glpi-plugin-security) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/parime/glpi-plugin-security/badge)](https://scorecard.dev/viewer/?uri=github.com/parime/glpi-plugin-security)
 
 Contrôles de sécurité communs à tous les plugins GLPI de parime : les mêmes vérifications, à chaque
 push et pull request, sur chaque dépôt de plugin actuel et à venir.
@@ -656,8 +656,9 @@ dupliqué et couverture des tests sur [SonarQube Cloud](https://sonarcloud.io/or
   peuvent s'y ajouter : le plugin les publie en artefact plus tôt dans la même exécution (job dont
   dépend l'appel, `needs:`) et les nomme avec `coverage-artifacts` ; `coverage-source-root`
   remplace le dossier du plugin dans le conteneur GLPI par celui du dépôt.
-- **Sans jeton, rien** : si le secret `SONAR_TOKEN` est absent (pas encore configuré, PR d'un fork,
-  Dependabot), le job passe en vert avec un avis, sans analyse.
+- **Sans jeton, pas d'analyse** : si le secret `SONAR_TOKEN` est absent (pas encore configuré, PR
+  d'un fork, Dependabot), le job passe sans analyse SonarQube Cloud ; le cliquet de couverture
+  tourne quand même dès que le fichier de seuil existe.
 - **Réglages par dépôt** : `sonar-project.properties` à la racine (`sonar.projectKey`, à corriger
   ici si la clé du projet diffère de `parime_<dépôt>`, `sonar.organization`, sources, exclusions, tests, version de PHP).
 
@@ -671,7 +672,7 @@ permissions:
   contents: read
 jobs:
   sonar:
-    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.14.0
+    uses: parime/glpi-plugin-security/.github/workflows/sonar.yml@v1.17.0
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 ```
@@ -682,12 +683,76 @@ chaque dépôt (parime est un compte personnel, sans secret d'organisation), tra
 (`secrets: SONAR_TOKEN` comme ci-dessus, ou `secrets: inherit`). Organisation SonarQube Cloud :
 `sonar.organization` du `sonar-project.properties` (`parime`), ou l'entrée `organization`.
 
+### Cliquet de couverture (`checks/coverage-ratchet.py`, dans le job SonarQube Cloud)
+
+Après l'analyse, les rapports clover (tests unitaires et d'intégration, GLPI 11 et 12) sont
+fusionnés ligne par ligne : une ligne exécutable est couverte si un rapport au moins la couvre
+(`vendor/` et `tests/` écartés). La couverture globale obtenue est comparée au seuil du plugin,
+`.github/coverage-baseline.txt` (un nombre en %, lignes `#` permises ; entrée `coverage-baseline`) :
+
+- **échec seulement sur une vraie baisse** : plus de 0,5 point sous le seuil (entrée
+  `coverage-tolerance`) ; les petites variations d'une exécution à l'autre passent ;
+- **le seuil ne fait que monter** : sur une PR, un seuil plus bas que celui de la branche visée est
+  refusé ; quand la couverture dépasse le seuil d'un point, un avis donne la valeur à inscrire ;
+- **jamais rouge à tort** : sans fichier de seuil (avis avec la valeur mesurée, à recopier pour
+  activer le cliquet), avec des tests unitaires en échec ou sans rapport d'intégration attendu, le
+  contrôle informe sans échouer ;
+- **résumé** de l'exécution : pourcentage, lignes couvertes, dix fichiers les moins couverts ;
+  valeur en artefact `coverage-summary` (`coverage.json`), reprise par le rapport qualité.
+
+Seuil initial : la valeur donnée par l'avis du premier passage. Le chiffre diffère un peu de la
+couverture SonarQube Cloud, qui compte aussi les conditions : le cliquet compare toujours sa propre
+mesure à son propre seuil.
+
+## OpenSSF Scorecard (`.github/workflows/scorecard.yml`, copie de référence)
+
+[OpenSSF Scorecard](https://github.com/ossf/scorecard-action) note les bonnes pratiques de sécurité
+du dépôt (protection des branches, actions épinglées, permissions des jetons, revue de code...).
+Pour publier le score et afficher le badge, l'API de Scorecard exige que le workflow soit dans le
+dépôt noté, avec un job limité aux étapes de sa liste autorisée : ce n'est donc pas un workflow
+réutilisable. `.github/workflows/scorecard.yml` de ce dépôt se copie tel quel dans chaque dépôt
+(push sur `main` ou `dev`, seule la branche par défaut est analysée ; chaque semaine ; à chaque
+changement de règle de branche). Badge :
+`[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/parime/<dépôt>/badge)](https://scorecard.dev/viewer/?uri=github.com/parime/<dépôt>)`.
+
+## Rapport qualité de chaque version (`.github/workflows/quality-report.yml`)
+
+Workflow réutilisable appelé par `release.yml` du plugin après la création de la release : couverture
+de la CI (si déjà mesurée sur le commit publié) et de SonarQube Cloud, barrière qualité, notes de
+sécurité, fiabilité et maintenabilité, vulnérabilités, bogues, points à revoir, code dupliqué, niveau
+PHPStan, nombre de méthodes de test, score OpenSSF Scorecard et état des contrôles de la CI du commit
+publié (`checks/quality-report.py`, API publiques et `gh api`). Le rapport est joint à la release
+(`rapport-qualite-<étiquette>.md`) et son tableau ajouté à la fin des notes, une seule fois même si le
+job est relancé. Une source indisponible est notée « non disponible » : la publication n'échoue
+jamais à cause du rapport.
+
+```yaml
+  quality-report:
+    needs: release
+    permissions:
+      contents: write
+      actions: read
+      checks: read
+    uses: parime/glpi-plugin-security/.github/workflows/quality-report.yml@v1.17.0
+```
+
+## Indicateurs en place (`checks/check-quality-setup.py`, avertissements)
+
+Job « Charte commune » de `plugin-security.yml` : OpenSSF Scorecard présent (action épinglée par SHA,
+`publish_results: true`) ; pour un plugin, appel du workflow commun `sonar.yml`, seuil du cliquet
+lisible, et `release.yml` qui appelle `quality-report.yml`. Annotations seulement. L'audit
+hebdomadaire (`checks/audit-repositories.sh`) ajoute à son issue les plugins sans Scorecard ou sans
+seuil de couverture.
+
 ## Badges du README (`checks/check-readme-badges.py`, avertissements)
 
 Même jeu de badges, dans le même ordre, sur la ligne qui suit le titre du README de chaque dépôt
 (charte de glpi-plugin-template, section 10) : licence, PHP minimal et versions GLPI (plugins),
-CI, dernière version, téléchargements, SonarQube Cloud (barrière qualité, couverture, sécurité,
-fiabilité, maintenabilité). Absents, doublons, badges hors du jeu et ordre sont annotés en
+CI, dernière version, téléchargements, niveau PHPStan (dès qu'une configuration `phpstan.neon` ou
+`phpstan.neon.dist` existe, au niveau de cette configuration), SonarQube Cloud (barrière qualité,
+couverture, sécurité, fiabilité, maintenabilité), OpenSSF Scorecard. Badge PHPStan :
+`[![PHPStan niveau 6](https://img.shields.io/badge/PHPStan-niveau%206-brightgreen)](phpstan.neon.dist)`
+(`level` dans `README.en.md`). Absents, doublons, badges hors du jeu et ordre sont annotés en
 avertissement, sans jamais faire échouer le job. Le badge Weblate est retiré du jeu (il s'affiche
 cassé) : où qu'il soit dans le README, il donne un avertissement ; un simple lien texte vers la page
 Weblate du projet suffit pour orienter les traducteurs.
