@@ -53,6 +53,11 @@ on:
         required: false
         type: string
         default: error
+      changelog-mode:
+        description: "Entrée de CHANGELOG d'une pull request (fragment changes/unreleased/ ou CHANGELOG.md) : warning (par défaut) ou error. À passer en error avec skip-changelog-check: true de la CI officielle GLPI"
+        required: false
+        type: string
+        default: warning
       access-matrix-file:
         description: "Fichier de la matrice d'accès du plugin (script de bout en bout ou test PHPUnit), relatif au dépôt"
         required: false
@@ -319,6 +324,32 @@ jobs:
         env:
           PLUGIN_KEY: ${{ inputs.plugin-key }}
         run: bash .glpi-plugin-security/checks/check-marketplace-xml.sh . "$PLUGIN_KEY"
+
+  changelog:
+    name: Entrée de CHANGELOG (fragment changes/unreleased/ ou CHANGELOG.md)
+    runs-on: ubuntu-latest
+    steps:
+      # Commit de fusion de la PR et son premier parent (la base à jour) : fetch-depth 2 suffit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+        with:
+          path: plugin
+          fetch-depth: 2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7 (SHA pinned)
+        with:
+          repository: parime/glpi-plugin-security
+          ref: ${{ inputs.security-ref }}
+          path: security
+      # Un fragment OU CHANGELOG.md modifié (transition) ; format des fragments vérifié par
+      # tools/build_changelog.py --check quand le plugin l'a. Hors pull request : format seulement.
+      - name: Fragment de CHANGELOG ou CHANGELOG.md modifié
+        env:
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.changelog-mode }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          base=''
+          if [ "$EVENT" = pull_request ] && git -C plugin rev-parse -q --verify HEAD^2 >/dev/null; then base='HEAD^1'; fi
+          bash security/checks/check-changelog-entry.sh plugin "$base" "$MODE" "$AUTHOR"
 
   entrypoints:
     name: Points d'entrée, matrice d'accès et exigences marketplace
