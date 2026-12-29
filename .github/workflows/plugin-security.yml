@@ -6,7 +6,7 @@
 #   on: [push, pull_request]
 #   jobs:
 #     security:
-#       uses: parime/glpi-plugin-security/.github/workflows/plugin-security.yml@v1.18.3
+#       uses: parime/glpi-plugin-security/.github/workflows/plugin-security.yml@v1.19.0
 #       with:
 #         plugin-key: monplugin            # nom du dossier du plugin dans plugins/
 #         # seed-command: php plugins/monplugin/tests/security/setup.php   (facultatif)
@@ -47,7 +47,7 @@ on:
         required: false
         type: string
         # À passer à la nouvelle étiquette dans le commit étiqueté (contrôlé par self-test.yml).
-        default: v1.18.3
+        default: v1.19.0
       charter-mode:
         description: "Charte commune : error (bloquant, par défaut depuis v1.9.0) ou warning (avertissements)"
         required: false
