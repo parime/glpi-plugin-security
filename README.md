@@ -282,7 +282,8 @@ GRC PR #256 avec un titre construit par `sprintf(__())`). Le contrôle lit les f
 - dont un argument appelle une fonction de traduction (`__()`, `_n()`, `_x()`, `_nx()`, `__s()`,
   `_sx()`, `_sn()`), y compris dans `sprintf(__(...))` ;
 - ou dont la valeur attendue (le premier argument, ou un élément d'un tableau écrit tel quel) est
-  un texte d'interface du plugin qui change avec la langue : msgid de `locales/` (avec ses `%s` et
+  un texte d'interface du plugin qui change avec la langue : msgid de `locales/` ou des traductions
+  en attente de `locales/unreleased/` (avec ses `%s` et
   `%d`), ou sa traduction française (`fr_*`) ou anglaise (`en_*`). Un texte identique dans les deux
   langues n'est pas retenu, ni un mot anglais écrit comme un identifiant (`critical`, `Computer`),
   ni une chaîne passée à une fonction (`strtotime('+15 days')`) ou concaténée à une variable.

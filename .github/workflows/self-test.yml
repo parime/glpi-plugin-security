@@ -752,6 +752,14 @@ jobs:
           out=$(php checks/check-translated-assertions.php tests/fixtures/secbad warning) \
             || { echo "$out"; echo "::error::le mode avertissement ne doit pas faire échouer"; exit 1; }
           [ "$(grep -c '^::warning' <<< "$out")" = 4 ] || { echo "$out"; echo "::error::avertissements attendus"; exit 1; }
+      - name: texte présent seulement dans les traductions en attente (issue #99)
+        run: |
+          out=$(php checks/check-translated-assertions.php tests/fixtures/secbad-pending) \
+            && { echo "$out"; echo "::error::texte de locales/unreleased non pris en compte"; exit 1; }
+          echo "$out"
+          grep -qF "::error file=tests/Unit/PendingLabelTest.php,line=9::" <<< "$out" \
+            || { echo "::error::assertion sur un texte en attente non signalée"; exit 1; }
+          [ "$(grep -c '^::error' <<< "$out")" = 1 ] || { echo "::error::nombre d'écarts inattendu"; exit 1; }
       - name: secgood doit passer (une exception justifiée)
         run: |
           out=$(php checks/check-translated-assertions.php tests/fixtures/secgood) || { echo "$out"; exit 1; }
