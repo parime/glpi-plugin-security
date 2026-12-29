@@ -113,8 +113,16 @@ function poEntries(string $file): array
 // Un texte identique dans les deux langues (« Incident », « CIS Controls v8 ») ne dépend pas de la
 // langue. Le msgid peut être anglais ou français (plugin écrit d'abord en français).
 $translations = [];
-foreach (array_merge(glob('locales/*.pot') ?: [], glob('locales/*.po') ?: []) as $po) {
+// Les traductions en attente (locales/unreleased/<sujet>.<langue>.po) rejoignent le catalogue à la
+// publication : lues aussi, sinon l'écart n'apparaît que sur la PR de version (issue #99).
+$catalogs = array_merge(
+    glob('locales/*.pot') ?: [],
+    glob('locales/*.po') ?: [],
+    glob('locales/unreleased/*.po') ?: []
+);
+foreach ($catalogs as $po) {
     $lang = basename(basename($po, '.po'), '.pot');
+    $lang = substr((string) strrchr('.' . $lang, '.'), 1);
     $family = preg_match('/^(fr|en)(_[A-Z]{2})?$/', $lang, $m) ? $m[1] : '';
     foreach (poEntries($po) as [$msgid, $msgstrs]) {
         $translations[$msgid] ??= ['fr' => [], 'en' => []];
