@@ -3,6 +3,18 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.19.0
+
+### Ajouté
+- Parcours des pages : nouvelle anomalie `onglets-defilement`, une barre d'onglets qui défile à 1280 px de
+  large et cache des onglets (#97). Avertissement seulement, quel que soit `tabs-mode` : aucun job n'échoue
+  dans cette version. Exceptions justifiées et tranches prises en compte ; essai sans GLPI des cas limites
+  (`tests/crawl-tab-scroll.py`).
+
+### Corrigé
+- Libellés traduits dans les tests : les traductions en attente (`locales/unreleased`) sont lues aussi (#99).
+  L'écart est signalé sur la PR qui ajoute le texte, plus au moment de publier.
+
 ## v1.18.3
 
 ### Corrigé
