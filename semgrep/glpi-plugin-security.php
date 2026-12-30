@@ -247,3 +247,52 @@ final class DemoBackupSecrets
         Config::setConfigurationValues('plugin:demo', ['smtp_password' => $glpikey->decrypt($values['smtp_password'])]);
     }
 }
+
+// can($id, droit) applique le droit du profil et celui de l'élément.
+final class DemoItemRights extends CommonDBTM
+{
+    public function actions(CommonDBTM $item, ?Ticket $ticket): array
+    {
+        return [
+            // ruleid: glpi-item-right-without-can
+            'edit'   => $item->canUpdateItem(),
+            // ruleid: glpi-item-right-without-can
+            'ticket' => $ticket !== null && $ticket->canViewItem(),
+            // ok: glpi-item-right-without-can
+            'view'   => $item->can($item->getID(), READ),
+            // ok: glpi-item-right-without-can
+            'both'   => $item::canUpdate() && $item->canUpdateItem(),
+        ];
+    }
+
+    public function refuse(CommonDBTM $item): bool
+    {
+        // ruleid: glpi-item-right-without-can
+        if (!$item->canUpdateItem()) {
+            return true;
+        }
+        // ok: glpi-item-right-without-can
+        return !$this->canUpdateItem();
+    }
+
+    public function guarded(CommonDBTM $item): bool
+    {
+        if (!$item::canView()) {
+            return false;
+        }
+        // ok: glpi-item-right-without-can
+        return $item->canViewItem();
+    }
+
+    public function canViewItem(): bool
+    {
+        // ok: glpi-item-right-without-can
+        return $this->parentItem()->canViewItem();
+    }
+
+    public function canUpdateItem(): bool
+    {
+        // ok: glpi-item-right-without-can
+        return parent::canUpdateItem() && $this->parentItem()->canUpdateItem();
+    }
+}
