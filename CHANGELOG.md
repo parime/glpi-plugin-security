@@ -3,6 +3,12 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.20.0
+
+### Ajouté
+- Règle Semgrep `glpi-item-right-without-can`, en avertissement non bloquant : préférer `can($id, droit)` à un
+  appel direct de `canViewItem()` ou `canUpdateItem()` (#102).
+
 ## v1.19.0
 
 ### Ajouté
