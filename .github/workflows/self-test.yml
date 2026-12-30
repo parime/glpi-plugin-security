@@ -879,7 +879,7 @@ jobs:
           IMAGE=$(sed -n 's/^PLAYWRIGHT_IMAGE=//p' checks/check-pages.sh)
           bash checks/docker-pull.sh "$IMAGE"
           docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro" -w /src "$IMAGE" \
-            sh -c 'pip install --quiet --disable-pip-version-check --root-user-action=ignore playwright==1.57.0 && python tests/crawl-tab-scroll.py'
+            sh -c 'pip install --quiet --disable-pip-version-check --root-user-action=ignore playwright==1.57.0 && python tests/crawl-tab-scroll.py && python tests/crawl-slow-page.py'
 
   heavy-changes:
     name: Contrôles lourds seulement si la PR les concerne (heavy-changes.sh)

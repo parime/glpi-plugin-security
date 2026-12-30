@@ -434,6 +434,23 @@ class Crawler:
         except Exception:
             return 0
 
+    def confirmed_ms(self, pg, name, ms):
+        """Page trop lente : redemandée une fois, la plus courte des deux mesures compte.
+
+        Une page toujours lente l'est encore ; une pause de la machine de CI ne se répète pas (cas réel :
+        une fiche à 60 ms mesurée une fois à 3641 ms, publication arrêtée).
+        """
+        if not self.max_ms or ms <= self.max_ms:
+            return ms
+        try:
+            start = time.monotonic()
+            req_get(pg, self.base + '/' + name, timeout=60000)
+            again = round((time.monotonic() - start) * 1000)
+        except Exception:
+            return ms
+        print('%s : %d ms, puis %d ms à la seconde demande' % (self.page_id(name), ms, again))
+        return min(ms, again)
+
     def run_axe(self, pg):
         """Violations graves (critical, serious) : ensemble de (règle, cible, résumé)."""
         try:
@@ -645,7 +662,7 @@ class Crawler:
                 continue
             st = r.status if r else 0
             status[name] = st
-            ms = self.server_ms(pg)
+            ms = self.confirmed_ms(pg, name, self.server_ms(pg))
             timings.append((ms, pid))
             if self.max_ms and ms > self.max_ms:
                 bad.append(('perf', pid, '%d ms (seuil %d ms)' % (ms, self.max_ms)))

@@ -3,6 +3,17 @@
 Les versions antérieures à v1.11.0 sont décrites dans les
 [publications GitHub](https://github.com/parime/glpi-plugin-security/releases) du dépôt.
 
+## v1.20.0
+
+### Ajouté
+- Règle Semgrep `glpi-item-right-without-can`, en avertissement non bloquant : préférer `can($id, droit)` à un
+  appel direct de `canViewItem()` ou `canUpdateItem()` (#102).
+
+### Corrigé
+- Parcours des pages : une page qui dépasse `--max-ms` est redemandée une fois, et la plus courte des deux
+  mesures compte. Une pause passagère de la machine de CI ne fait plus échouer le contrôle ; une page toujours
+  lente, si (`tests/crawl-slow-page.py`).
+
 ## v1.19.0
 
 ### Ajouté
