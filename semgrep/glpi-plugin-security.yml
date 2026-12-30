@@ -220,6 +220,45 @@ rules:
       - pattern: $I->getFromDB($ID) && $I->canViewItem()
       - pattern: "!$I->getFromDB($ID) || !$I->canViewItem()"
 
+  - id: glpi-item-right-without-can
+    languages: [php]
+    severity: WARNING
+    message: >-
+      canViewItem() ou canUpdateItem() appelé directement : préférer can($id, droit), qui applique
+      aussi le droit du profil.
+    # Ignorés : la redéfinition de ces méthodes, l'objet courant ($this), une condition ou une page qui
+    # contrôle déjà un droit, et la forme signalée par glpi-visibility-from-canviewitem-only.
+    patterns:
+      - pattern-either:
+          - pattern: $I->canViewItem()
+          - pattern: $I->canUpdateItem()
+      - pattern-not: $this->$M()
+      - pattern-not-inside: |
+          function canViewItem(...) { ... }
+      - pattern-not-inside: |
+          function canUpdateItem(...) { ... }
+      - pattern-not-inside: |
+          Session::checkRight(...);
+          ...
+      - pattern-not-inside: |
+          Session::checkRightsOr(...);
+          ...
+      - pattern-not-inside: |
+          if (<... $C::canView() ...>) { ... }
+          ...
+      - pattern-not-inside: |
+          if (<... $C::canUpdate() ...>) { ... }
+          ...
+      - pattern-not-inside: |
+          if (<... Session::haveRight(...) ...>) { ... }
+          ...
+      - pattern-not-inside: <... $C::canView() ...> && $OTHER
+      - pattern-not-inside: <... $C::canUpdate() ...> && $OTHER
+      - pattern-not-inside: <... $C::canView() ...> || $OTHER
+      - pattern-not-inside: <... $C::canUpdate() ...> || $OTHER
+      - pattern-not-inside: $I->getFromDB($ID) && $I->canViewItem()
+      - pattern-not-inside: "!$I->getFromDB($ID) || !$I->canViewItem()"
+
   - id: glpi-unconditional-vendor-autoload
     languages: [php]
     severity: ERROR
